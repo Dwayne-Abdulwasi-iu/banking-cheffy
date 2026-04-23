@@ -72,7 +72,13 @@ function TransferContent() {
     });
     const result = await res.json();
 
-    if (!res.ok) { toast.error(result.error || "Transfer failed"); setStep("form"); }
+    console.debug("/api/transfers response:", res.status, result);
+    if (!res.ok) {
+      const msg = result.error || "Transfer failed";
+      const details = result.missing ? ` Missing: ${result.missing.join(', ')}` : '';
+      toast.error(msg + details);
+      setStep("form");
+    }
     else { setSuccessTx(result.transaction); setStep("success"); toast.success("Transfer completed!"); }
     setIsSubmitting(false);
   };

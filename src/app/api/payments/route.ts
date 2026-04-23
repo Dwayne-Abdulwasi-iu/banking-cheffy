@@ -166,7 +166,7 @@ export async function GET(req: NextRequest) {
       where: { userId: session.user.id },
       select: { id: true },
     });
-    const accountIds = userAccounts.map((a) => a.id);
+    const accountIds = userAccounts.map((a: any) => a.id);
 
     const payments = await prisma.billPayment.findMany({
       where: { transaction: { fromAccountId: { in: accountIds } } },

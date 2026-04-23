@@ -229,12 +229,16 @@ export default function HomePage() {
           {[
             { title: "Products", links: ["Checking", "Savings", "Credit Cards", "Loans"] },
             { title: "Company", links: ["About", "Careers", "Press", "Blog"] },
-            { title: "Support", links: ["Help Center", "Contact Us", "Security", "Privacy"] },
+            { title: "Support", links: [{ label: "Help Center", href: "#" }, { label: "Contact Us", href: "/support/contact" }, { label: "Security", href: "#" }, { label: "Privacy", href: "#" }] },
           ].map((col) => (
             <div key={col.title}>
               <p className="text-white font-semibold mb-4">{col.title}</p>
               <ul className="space-y-2">
-                {col.links.map((link) => <li key={link}><a href="#" className="hover:text-white text-sm">{link}</a></li>)}
+                {col.links.map((link) => {
+                  const href = typeof link === 'string' ? '#' : link.href;
+                  const label = typeof link === 'string' ? link : link.label;
+                  return <li key={label}><a href={href} className="hover:text-white text-sm">{label}</a></li>;
+                })}
               </ul>
             </div>
           ))}

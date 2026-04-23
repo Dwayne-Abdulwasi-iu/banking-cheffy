@@ -115,9 +115,9 @@ export async function GET(req: NextRequest) {
 
     // Compute total balances per user
     const accounts = await prisma.account.groupBy({ by: ["userId"], _sum: { balance: true } }).catch(() => [] as { userId: string; _sum: { balance?: number } }[]);
-    const accMap = new Map(accounts.map((a) => [a.userId, a._sum.balance || 0]));
+    const accMap = new Map(accounts.map((a: any) => [a.userId, a._sum.balance || 0]));
 
-    const mapped = users.map((u) => ({ id: u.id, email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: u._count, totalBalance: accMap.get(u.id) || 0 }));
+    const mapped = users.map((u: any) => ({ id: u.id, email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: u._count, totalBalance: accMap.get(u.id) || 0 }));
 
     return NextResponse.json({ users: mapped, total });
   } catch (err: unknown) {

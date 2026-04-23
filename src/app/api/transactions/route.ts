@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
 
     // Prisma fallback
     const userAccounts = await prisma.account.findMany({ where: { userId: session.user.id }, select: { id: true } });
-    const accountIds = userAccounts.map((a) => a.id);
+    const accountIds = userAccounts.map((a: any) => a.id);
 
     const whereBase: TransactionWhereInputLocal = {
       OR: [

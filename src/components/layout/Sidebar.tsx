@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Wallet,
@@ -20,6 +21,8 @@ import {
   HeadphonesIcon,
   ShieldCheck,
   X,
+  Repeat2,
+  MessageSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +42,7 @@ const navItems = [
 const bottomItems = [
   { href: "/settings", icon: Settings, label: "Settings" },
   { href: "/support", icon: HeadphonesIcon, label: "Support" },
+  { href: "/support/contact", icon: MessageSquare, label: "Contact Us" },
 ];
 
 interface SidebarProps {
@@ -49,6 +53,28 @@ interface SidebarProps {
 
 export default function Sidebar({ isOpen, onClose, userRole }: SidebarProps) {
   const pathname = usePathname();
+  const [pendingTransferCount, setPendingTransferCount] = useState(0);
+
+  useEffect(() => {
+    if (userRole !== "ADMIN") return;
+
+    const fetchPendingTransfers = async () => {
+      try {
+        const response = await fetch("/api/admin/transfers/count");
+        if (response.ok) {
+          const data = await response.json();
+          setPendingTransferCount(data.count || 0);
+        }
+      } catch (error) {
+        console.error("Failed to fetch pending transfers count:", error);
+      }
+    };
+
+    fetchPendingTransfers();
+    // Refresh every 30 seconds
+    const interval = setInterval(fetchPendingTransfers, 30000);
+    return () => clearInterval(interval);
+  }, [userRole]);
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -123,6 +149,8 @@ export default function Sidebar({ isOpen, onClose, userRole }: SidebarProps) {
                 { href: "/admin/loans", icon: FileText, label: "Loans", exact: false },
                 { href: "/admin/transactions", icon: Receipt, label: "Transactions", exact: false },
                 { href: "/admin/kyc", icon: ShieldCheck, label: "KYC Review", exact: false },
+                { href: "/admin/messages", icon: MessageSquare, label: "Messages", exact: false },
+                { href: "/platform/transfer-requests", icon: Repeat2, label: "Transfer Requests", exact: false },
               ].map((item) => (
                 <Link
                   key={item.href}
@@ -141,6 +169,11 @@ export default function Sidebar({ isOpen, onClose, userRole }: SidebarProps) {
                 >
                   <item.icon className="h-4 w-4" />
                   {item.label}
+                  {item.href === "/platform/transfer-requests" && pendingTransferCount > 0 && (
+                    <span className="ml-auto bg-red-500 text-white text-xs font-semibold px-2 py-0.5 rounded-full">
+                      {pendingTransferCount}
+                    </span>
+                  )}
                 </Link>
               ))}
             </>

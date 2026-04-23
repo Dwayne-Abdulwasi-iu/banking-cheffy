@@ -1,13 +1,2 @@
-import "dotenv/config";
-import { defineConfig } from "prisma/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-  },
-  // adapter is provided for runtime environments; suppress typing mismatch
-  // @ts-ignore
-  adapter: () => new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
-});
+// Prisma 6 doesn't require explicit config for migrations
+// The CLI will use defaults

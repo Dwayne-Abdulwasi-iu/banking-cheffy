@@ -2,12 +2,13 @@ import { withAuth } from "next-auth/middleware";
 
 export default withAuth({
   pages: {
-    signIn: "/auth/login",
+    signIn: "/login",
   },
 });
 
 export const config = {
   matcher: [
+    "/platform/:path*",
     "/dashboard/:path*",
     "/accounts/:path*",
     "/transactions/:path*",
@@ -32,5 +33,6 @@ export const config = {
     "/api/user/:path*",
     "/api/support/:path*",
     "/api/admin/:path*",
+    "/api/contact/:path*",
   ],
 };

@@ -4,7 +4,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
 }
 
 enum Role {
@@ -101,7 +102,7 @@ enum ScheduleFrequency {
 }
 
 model User {
-  id                String    @id @default(cuid())
+  id                String    @id @default(cuid()) @map("_id")
   email             String    @unique
   emailVerified     DateTime?
   password          String
@@ -135,10 +136,12 @@ model User {
   kyc               KYC?
   auditLogs         AuditLog[]
   sessions          Session[]
+  contactMessages   ContactMessage[]
+  contactReplies    ContactReply[]
 }
 
 model Session {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @map("_id")
   sessionToken String   @unique
   userId       String
   expires      DateTime
@@ -149,7 +152,7 @@ model Session {
 }
 
 model VerificationToken {
-  id         String   @id @default(cuid())
+  id         String   @id @default(cuid()) @map("_id")
   identifier String
   token      String   @unique
   expires    DateTime
@@ -159,16 +162,16 @@ model VerificationToken {
 }
 
 model Account {
-  id               String        @id @default(cuid())
+  id               String        @id @default(cuid()) @map("_id")
   userId           String
   accountNumber    String        @unique
   routingNumber    String        @default("021000021")
   accountType      AccountType
   accountName      String
-  balance          Decimal       @default(0) @db.Decimal(15, 2)
-  availableBalance Decimal       @default(0) @db.Decimal(15, 2)
-  creditLimit      Decimal?      @db.Decimal(15, 2)
-  interestRate     Decimal       @default(0) @db.Decimal(5, 4)
+  balance          Float         @default(0)
+  availableBalance Float         @default(0)
+  creditLimit      Float?
+  interestRate     Float         @default(0)
   currency         String        @default("USD")
   status           AccountStatus @default(ACTIVE)
   isPrimary        Boolean       @default(false)
@@ -184,13 +187,13 @@ model Account {
 }
 
 model Transaction {
-  id             String            @id @default(cuid())
+  id             String            @id @default(cuid()) @map("_id")
   fromAccountId  String?
   toAccountId    String?
   type           TransactionType
   status         TransactionStatus @default(PENDING)
-  amount         Decimal           @db.Decimal(15, 2)
-  fee            Decimal           @default(0) @db.Decimal(15, 2)
+  amount         Float
+  fee            Float             @default(0)
   currency       String            @default("USD")
   description    String?
   reference      String            @unique
@@ -198,7 +201,7 @@ model Transaction {
   merchantName   String?
   merchantLogo   String?
   location       String?
-  balanceAfter   Decimal?          @db.Decimal(15, 2)
+  balanceAfter   Float?
   metadata       Json?
   reversedAt     DateTime?
   reversedReason String?
@@ -212,7 +215,7 @@ model Transaction {
 }
 
 model Card {
-  id              String     @id @default(cuid())
+  id              String     @id @default(cuid()) @map("_id")
   userId          String
   accountId       String
   cardNumber      String     @unique
@@ -223,8 +226,8 @@ model Card {
   cvv             String
   billingAddress  String?
   status          CardStatus @default(ACTIVE)
-  dailyLimit      Decimal    @default(5000) @db.Decimal(15, 2)
-  monthlyLimit    Decimal    @default(20000) @db.Decimal(15, 2)
+  dailyLimit      Float      @default(5000)
+  monthlyLimit    Float      @default(20000)
   isVirtual       Boolean    @default(false)
   isContactless   Boolean    @default(true)
   isOnlineEnabled Boolean    @default(true)
@@ -239,7 +242,7 @@ model Card {
 }
 
 model Beneficiary {
-  id            String   @id @default(cuid())
+  id            String   @id @default(cuid()) @map("_id")
   userId        String
   name          String
   email         String?
@@ -257,7 +260,7 @@ model Beneficiary {
 }
 
 model BillPayment {
-  id            String    @id @default(cuid())
+  id            String    @id @default(cuid()) @map("_id")
   transactionId String    @unique
   billerName    String
   billerCode    String?
@@ -270,17 +273,17 @@ model BillPayment {
 }
 
 model Loan {
-  id               String     @id @default(cuid())
+  id               String     @id @default(cuid()) @map("_id")
   userId           String
   loanType         LoanType
   status           LoanStatus @default(PENDING)
-  principalAmount  Decimal    @db.Decimal(15, 2)
-  interestRate     Decimal    @db.Decimal(5, 4)
+  principalAmount  Float
+  interestRate     Float
   termMonths       Int
-  monthlyPayment   Decimal    @db.Decimal(15, 2)
-  totalAmount      Decimal    @db.Decimal(15, 2)
-  paidAmount       Decimal    @default(0) @db.Decimal(15, 2)
-  remainingBalance Decimal    @db.Decimal(15, 2)
+  monthlyPayment   Float
+  totalAmount      Float
+  paidAmount       Float      @default(0)
+  remainingBalance Float
   purpose          String?
   startDate        DateTime?
   endDate          DateTime?
@@ -296,12 +299,12 @@ model Loan {
 }
 
 model LoanPayment {
-  id            String   @id @default(cuid())
+  id            String   @id @default(cuid()) @map("_id")
   loanId        String
   transactionId String   @unique
-  amount        Decimal  @db.Decimal(15, 2)
-  principal     Decimal  @db.Decimal(15, 2)
-  interest      Decimal  @db.Decimal(15, 2)
+  amount        Float
+  principal     Float
+  interest      Float
   createdAt     DateTime @default(now())
 
   loan        Loan        @relation(fields: [loanId], references: [id])
@@ -309,10 +312,10 @@ model LoanPayment {
 }
 
 model ScheduledPayment {
-  id            String            @id @default(cuid())
+  id            String            @id @default(cuid()) @map("_id")
   userId        String
   accountId     String
-  amount        Decimal           @db.Decimal(15, 2)
+  amount        Float
   description   String
   frequency     ScheduleFrequency
   nextRunDate   DateTime
@@ -330,7 +333,7 @@ model ScheduledPayment {
 }
 
 model Notification {
-  id        String           @id @default(cuid())
+  id        String           @id @default(cuid()) @map("_id")
   userId    String
   type      NotificationType
   title     String
@@ -344,7 +347,7 @@ model Notification {
 }
 
 model KYC {
-  id             String    @id @default(cuid())
+  id             String    @id @default(cuid()) @map("_id")
   userId         String    @unique
   status         KYCStatus @default(NOT_SUBMITTED)
   documentType   String?
@@ -363,16 +366,16 @@ model KYC {
 }
 
 model Statement {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @map("_id")
   accountId    String
   month        Int
   year         Int
   startDate    DateTime
   endDate      DateTime
-  openBalance  Decimal  @db.Decimal(15, 2)
-  closeBalance Decimal  @db.Decimal(15, 2)
-  totalCredit  Decimal  @db.Decimal(15, 2)
-  totalDebit   Decimal  @db.Decimal(15, 2)
+  openBalance  Float
+  closeBalance Float
+  totalCredit  Float
+  totalDebit   Float
   fileUrl      String?
   createdAt    DateTime @default(now())
 
@@ -382,7 +385,7 @@ model Statement {
 }
 
 model AuditLog {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @map("_id")
   userId       String?
   action       String
   entity       String?
@@ -399,7 +402,7 @@ model AuditLog {
 }
 
 model SupportTicket {
-  id         String    @id @default(cuid())
+  id         String    @id @default(cuid()) @map("_id")
   userId     String
   subject    String
   message    String
@@ -411,4 +414,39 @@ model SupportTicket {
   resolution String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
+}
+
+model ContactMessage {
+  id        String    @id @default(cuid()) @map("_id")
+  userId    String
+  userName  String
+  userEmail String
+  subject   String
+  message   String
+  status    String    @default("UNREAD") // UNREAD, READ, REPLIED
+  replies   ContactReply[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ContactReply {
+  id          String    @id @default(cuid()) @map("_id")
+  messageId   String
+  senderId    String
+  senderName  String
+  senderEmail String
+  isAdmin     Boolean   @default(false)
+  reply       String
+  createdAt   DateTime  @default(now())
+
+  message ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  sender  User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([senderId])
 }

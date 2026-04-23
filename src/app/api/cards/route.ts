@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Mask CVV and full card number for security
-    const maskedCards = cards.map(({ cvv, cardNumber, ...card }) => ({
+    const maskedCards = cards.map(({ cvv, cardNumber, ...card }: any) => ({
       ...card,
       lastFourDigits: card.lastFourDigits,
       maskedNumber: `**** **** **** ${card.lastFourDigits}`,

@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
-import type { Prisma } from '@prisma/client';
+// Use inline Prisma types to avoid namespace export differences
 
 interface MongoTransaction {
   _id?: unknown;
@@ -134,7 +134,7 @@ export async function PATCH(
 
   const account = await prisma.account.updateMany({
     where: { id, userId: session.user.id },
-    data: updateData as unknown as Prisma.AccountUpdateManyMutationInput,
+    data: updateData as unknown as import('@prisma/client').Prisma.AccountUpdateManyMutationInput,
   });
 
   if (!account.count) {

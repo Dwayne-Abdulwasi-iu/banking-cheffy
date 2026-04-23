@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import type { Prisma } from '@prisma/client';
+// Use inline Prisma types to avoid namespace export differences
 import { generateReference, formatCurrency } from "@/lib/utils";
 import { sendTransactionEmail } from "@/lib/email";
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const totalDebit = transferAmount + fee;
 
   try {
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
       // Lock and get from account
       const fromAccount = await tx.account.findFirst({
         where: { id: fromAccountId, userId: session.user.id, status: "ACTIVE" },

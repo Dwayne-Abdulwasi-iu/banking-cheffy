@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 // Start DB monitor only on server-side
@@ -7,15 +6,11 @@ if (typeof window === "undefined") {
   void import("@/lib/db-monitor").then((m) => m.startMonitoring()).catch((e) => console.error("Failed to start DB monitor:", e));
 }
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Use system font fallbacks to avoid remote Google font fetching during build
+const fontVariables = {
+  "--font-geist-sans": 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif',
+  "--font-geist-mono": 'SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace',
+} as Record<string, string>;
 
 export const metadata: Metadata = {
   title: {
@@ -34,9 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`antialiased`} style={fontVariables as React.CSSProperties}>
         <Providers>{children}</Providers>
       </body>
     </html>

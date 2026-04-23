@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { v4 as uuidv4 } from "uuid";
 import prisma from "@/lib/prisma";
-import type { Prisma } from '@prisma/client';
+// Use inline Prisma types to avoid namespace export differences
 import { getDb } from "@/lib/mongo";
 import { registerSchema } from "@/lib/validations";
 import { generateAccountNumber } from "@/lib/utils";
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      user = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      user = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
         const newUser = await tx.user.create({
           data: {
             email: email.toLowerCase(),

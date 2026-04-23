@@ -8,7 +8,7 @@ import {
 } from "@/lib/utils";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
-import type { Prisma } from '@prisma/client';
+// Use inline Prisma types to avoid namespace export differences
 
 interface MongoCard {
   _id?: unknown;
@@ -118,14 +118,14 @@ export async function POST(req: NextRequest) {
       userId: session.user.id,
       accountId,
       cardNumber,
-      cardType: cardType as unknown as Prisma.CardUncheckedCreateInput['cardType'],
+      cardType: cardType as unknown as import('@prisma/client').Prisma.CardUncheckedCreateInput['cardType'],
       cardName,
       expiryMonth,
       expiryYear,
       cvv,
       lastFourDigits: cardNumber.slice(-4),
       isVirtual: isVirtual ?? false,
-    } as Prisma.CardUncheckedCreateInput,
+    } as import('@prisma/client').Prisma.CardUncheckedCreateInput,
   });
 
   await prisma.notification.create({

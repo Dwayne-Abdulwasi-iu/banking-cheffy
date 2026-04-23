@@ -14,13 +14,15 @@ import {
   formatCurrency, formatDate, getTransactionSign, getGreeting, getStatusBadgeColor, getAccountTypeLabel,
 } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import type { Account, Transaction } from '@prisma/client';
+import type { ComponentType } from 'react';
 
 const CHART_COLORS = ["#2563eb", "#16a34a", "#9333ea", "#ea580c"];
 
 function StatCard({
   title, value, change, icon: Icon, color, subtext,
 }: {
-  title: string; value: string; change?: number; icon: any; color: string; subtext?: string;
+  title: string; value: string; change?: number; icon: ComponentType<any>; color: string; subtext?: string;
 }) {
   return (
     <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
@@ -54,8 +56,8 @@ function StatCard({
 
 export default function DashboardPage() {
   const { data: session } = useSession();
-  const [accounts, setAccounts] = useState<any[]>([]);
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -72,7 +74,7 @@ export default function DashboardPage() {
   }, []);
 
   const totalBalance = accounts.reduce(
-    (sum, acc) => sum + parseFloat(acc.balance || 0),
+    (sum, acc) => sum + Number(acc.balance || 0),
     0
   );
   const activeAccounts = accounts.filter((a) => a.status === "ACTIVE");
@@ -96,7 +98,7 @@ export default function DashboardPage() {
   const accountPieData = accounts.map((acc, i) => ({
     id: acc.id,
     name: getAccountTypeLabel(acc.accountType),
-    value: Math.max(parseFloat(acc.balance || 0), 0),
+    value: Math.max(Number(acc.balance || 0), 0),
     color: CHART_COLORS[i % CHART_COLORS.length],
   }));
 
@@ -148,7 +150,7 @@ export default function DashboardPage() {
           title="This Month's Spending"
           value={formatCurrency(transactions.reduce((s, t) => {
             const sign = getTransactionSign(String(t.type || ""), t.fromAccountId, accountIds || []);
-            const amt = Math.abs(parseFloat(t.amount || 0) || 0);
+            const amt = Math.abs(Number(t.amount || 0) || 0);
             return s + (sign === "-" ? amt : 0);
           }, 0))}
           icon={TrendingDown}
@@ -159,7 +161,7 @@ export default function DashboardPage() {
           title="This Month's Income"
           value={formatCurrency(transactions.reduce((s, t) => {
             const sign = getTransactionSign(String(t.type || ""), t.fromAccountId, accountIds || []);
-            const amt = Math.abs(parseFloat(t.amount || 0) || 0);
+            const amt = Math.abs(Number(t.amount || 0) || 0);
             return s + (sign === "+" ? amt : 0);
           }, 0))}
           icon={TrendingUp}
@@ -193,7 +195,7 @@ export default function DashboardPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
               <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#9ca3af" }} />
               <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} tickFormatter={(v) => `$${v}`} />
-              <Tooltip formatter={(v: any) => formatCurrency(v)} />
+              <Tooltip formatter={(v?: number) => formatCurrency(v ?? 0)} />
               <Area type="monotone" dataKey="income" stroke="#2563eb" fill="url(#income)" strokeWidth={2} name="Income" />
               <Area type="monotone" dataKey="expenses" stroke="#ef4444" fill="url(#expenses)" strokeWidth={2} name="Expenses" />
             </AreaChart>

@@ -1,6 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { MongoDBAdapter } from "@next-auth/mongodb-adapter";
+import type { Adapter } from "next-auth/adapters";
 import bcrypt from "bcryptjs";
 import speakeasy from "speakeasy";
 import { clientPromise, getDb } from "@/lib/mongo";
@@ -11,7 +12,7 @@ export async function hashPassword(password: string) {
 }
 
 export const authOptions: NextAuthOptions = {
-  adapter: MongoDBAdapter(clientPromise) as any,
+  adapter: MongoDBAdapter(clientPromise) as unknown as Adapter,
   session: {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
@@ -106,11 +107,11 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;
-        token.firstName = (user as any).firstName;
-        token.lastName = (user as any).lastName;
-        token.role = (user as any).role;
-        token.profileImage = (user as any).profileImage;
+        token.id = (user as { id?: string }).id || token.id;
+        token.firstName = (user as { firstName?: string }).firstName || "";
+        token.lastName = (user as { lastName?: string }).lastName || "";
+        token.role = (user as { role?: string }).role || "USER";
+        token.profileImage = (user as { profileImage?: string | null }).profileImage ?? null;
       }
       return token;
     },

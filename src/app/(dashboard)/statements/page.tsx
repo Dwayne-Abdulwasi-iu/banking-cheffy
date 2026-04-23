@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Download, FileText } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import type { Account, Transaction as PrismaTransaction } from '@prisma/client';
 import { toast } from "sonner";
 
 export default function StatementsPage() {
-  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [selectedAccount, setSelectedAccount] = useState("");
   const [period, setPeriod] = useState("30");
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<PrismaTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => { fetch("/api/accounts").then(r => r.json()).then(d => { const accs = Array.isArray(d) ? d : []; setAccounts(accs); if (accs.length > 0) setSelectedAccount(accs[0].id); }); }, []);
@@ -41,17 +42,17 @@ export default function StatementsPage() {
     doc.text("Date", 20, y); doc.text("Description", 50, y); doc.text("Type", 120, y); doc.text("Amount", 175, y);
     y += 5; doc.line(20, y, 190, y); y += 5;
 
-    const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + t.amount, 0);
-    const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + t.amount, 0);
+    const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
+    const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
 
     transactions.forEach(tx => {
       if (y > 270) { doc.addPage(); y = 20; }
       const isCredit = ["DEPOSIT","INTEREST","REFUND"].includes(tx.type);
       doc.text(formatDate(tx.createdAt), 20, y);
-      doc.text(tx.description.slice(0, 35), 50, y);
+      doc.text((tx.description || '').slice(0, 35), 50, y);
       doc.text(tx.type.replace(/_/g, " "), 120, y);
       doc.setTextColor(isCredit ? 0 : 200, isCredit ? 150 : 0, 0);
-      doc.text(`${isCredit ? "+" : "-"}$${tx.amount.toFixed(2)}`, 175, y);
+      doc.text(`${isCredit ? "+" : "-"}$${Number(tx.amount || 0).toFixed(2)}`, 175, y);
       doc.setTextColor(0, 0, 0);
       y += 7;
     });
@@ -66,8 +67,8 @@ export default function StatementsPage() {
   };
 
   const account = accounts.find(a => a.id === selectedAccount);
-  const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + parseFloat(t.amount || 0), 0);
-  const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+  const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
+  const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -86,7 +87,7 @@ export default function StatementsPage() {
       <div className="flex gap-3">
         <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)}
           className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-          {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
+          {accounts.map((a: Account) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
         </select>
         <select value={period} onChange={e => setPeriod(e.target.value)}
           className="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -124,7 +125,7 @@ export default function StatementsPage() {
           <div className="py-16 text-center text-gray-400"><FileText className="h-12 w-12 mx-auto mb-3 opacity-20" /><p>No transactions in this period</p></div>
         ) : (
           <div className="divide-y divide-gray-50">
-            {transactions.map((tx: any) => {
+            {transactions.map((tx: PrismaTransaction) => {
               const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
               return (
                 <div key={tx.id} className="flex items-center px-6 py-3 hover:bg-gray-50">

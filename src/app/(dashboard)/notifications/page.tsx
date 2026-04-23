@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Trash2, Info, AlertCircle, DollarSign, ShieldAlert, Star } from "lucide-react";
 import { formatDateTime, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import type { Notification } from '@prisma/client';
+import type { ComponentType } from 'react';
 import { toast } from "sonner";
 
-const TYPE_ICONS: Record<string, any> = {
+const TYPE_ICONS: Record<string, ComponentType<any>> = {
   TRANSACTION: DollarSign,
   SECURITY: ShieldAlert,
   ACCOUNT: Info,
@@ -23,7 +25,7 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [isLoading, setIsLoading] = useState(true);
 

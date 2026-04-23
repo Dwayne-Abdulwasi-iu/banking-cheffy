@@ -159,7 +159,7 @@ export default function SettingsPage() {
             ].map(({ label, key }) => (
               <div key={key}>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">{label}</label>
-                <input type="text" value={(profile as any)[key]} onChange={e => setProfile(p => ({ ...p, [key]: e.target.value }))}
+                <input type="text" value={profile[key as keyof typeof profile] as string} onChange={e => setProfile(p => ({ ...p, [key]: e.target.value }))}
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
             ))}
@@ -176,7 +176,7 @@ export default function SettingsPage() {
             {[{ label: "City", key: "city" }, { label: "State", key: "state" }, { label: "Country", key: "country" }].map(({ label, key }) => (
               <div key={key}>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">{label}</label>
-                <input type="text" value={(profile as any)[key]} onChange={e => setProfile(p => ({ ...p, [key]: e.target.value }))}
+                <input type="text" value={profile[key as keyof typeof profile] as string} onChange={e => setProfile(p => ({ ...p, [key]: e.target.value }))}
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
             ))}

@@ -4,8 +4,7 @@ import { formatCurrency } from '@/lib/utils';
 type Props = { params: { id: string } };
 
 export default async function UserPage({ params }: Props) {
-  const resolved = await Promise.resolve(params as any);
-  const id = resolved?.id || (params as any).id;
+  const id = params.id;
   const db = await getDb();
 
   // Fetch accounts for this user id (Mongo stored userId as string)

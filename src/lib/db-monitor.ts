@@ -36,13 +36,13 @@ export async function checkDatabases() {
   const results: any = {};
   try {
     results.mongo = await checkMongo();
-  } catch (e) {
-    results.mongo = { ok: false, error: (e as any)?.message || String(e) };
+  } catch (e: unknown) {
+    results.mongo = { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
   try {
     results.prisma = await checkPrisma();
-  } catch (e) {
-    results.prisma = { ok: false, error: (e as any)?.message || String(e) };
+  } catch (e: unknown) {
+    results.prisma = { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 
   const unhealthy = Object.values(results).some((r: any) => r && r.ok === false);
@@ -63,7 +63,7 @@ export function startMonitoring() {
 }
 
 export function stopMonitoring() {
-  if (_intervalHandle) clearInterval(_intervalHandle as any);
+  if (_intervalHandle) clearInterval(_intervalHandle);
   _intervalHandle = null;
 }
 

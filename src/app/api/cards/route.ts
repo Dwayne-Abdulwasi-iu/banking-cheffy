@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { CardUncheckedCreateInputLocal } from '@/lib/prisma-local';
 import {
   generateCardNumber,
   generateCVV,
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
       userId: session.user.id,
       accountId,
       cardNumber,
-      cardType: cardType as unknown as any,
+      cardType: cardType as unknown as CardUncheckedCreateInputLocal["cardType"],
       cardName,
       expiryMonth,
       expiryYear,

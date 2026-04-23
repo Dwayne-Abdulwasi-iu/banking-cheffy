@@ -5,13 +5,19 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ArrowDownLeft, Settings, CreditCard, Download, RefreshCw } from "lucide-react";
 import { formatCurrency, formatDate, formatDateTime, getStatusBadgeColor, getTransactionSign } from "@/lib/utils";
+import type { Account, Transaction as PrismaTransaction, Card as PrismaCard } from '@prisma/client';
+
+type AccountClient = Account & {
+  transactions?: (PrismaTransaction & { fromAccount?: Partial<Account>; toAccount?: Partial<Account> })[];
+  cards?: Partial<PrismaCard>[];
+};
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export default function AccountDetailPage() {
   const { id } = useParams();
   const router = useRouter();
-  const [account, setAccount] = useState<any>(null);
+  const [account, setAccount] = useState<AccountClient | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [editName, setEditName] = useState(false);
   const [newName, setNewName] = useState("");
@@ -79,13 +85,14 @@ export default function AccountDetailPage() {
     </div>
   );
 
+  if (!account) return <div className="max-w-4xl mx-auto">Account not found</div>;
   const colorMap: Record<string, string> = {
     CHECKING: "from-blue-500 to-blue-700",
     SAVINGS: "from-green-500 to-green-700",
     CREDIT: "from-purple-500 to-purple-700",
     INVESTMENT: "from-orange-500 to-orange-700",
   };
-  const gradient = colorMap[account.accountType] || "from-blue-500 to-blue-700";
+  const gradient = colorMap[account.accountType || ""] || "from-blue-500 to-blue-700";
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -118,7 +125,7 @@ export default function AccountDetailPage() {
                 </button>
               </div>
             )}
-            <p className="text-white/70 text-sm mt-1">{account.accountNumber.replace(/(\d{4})(?=\d)/g, "$1 ")}</p>
+            <p className="text-white/70 text-sm mt-1">{(account.accountNumber || '').replace(/(\d{4})(?=\d)/g, "$1 ")}</p>
           </div>
           <span className={cn("text-xs px-2.5 py-1 rounded-full bg-white/20 font-medium")}>{account.status}</span>
         </div>
@@ -126,23 +133,23 @@ export default function AccountDetailPage() {
         <div className="grid grid-cols-2 gap-6">
           <div>
             <p className="text-white/60 text-xs mb-1 uppercase tracking-wider">Available Balance</p>
-            <p className="text-4xl font-bold">{formatCurrency(account.availableBalance)}</p>
+            <p className="text-4xl font-bold">{formatCurrency(Number(account.availableBalance))}</p>
           </div>
           <div>
             <p className="text-white/60 text-xs mb-1 uppercase tracking-wider">Total Balance</p>
-            <p className="text-4xl font-bold">{formatCurrency(account.balance)}</p>
+            <p className="text-4xl font-bold">{formatCurrency(Number(account.balance))}</p>
           </div>
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          {account.interestRate > 0 && (
+          {Number(account.interestRate || 0) > 0 && (
             <div className="bg-white/20 px-3 py-1.5 rounded-lg text-sm">
-              <span className="text-white/70">APY:</span> <span className="font-semibold">{(account.interestRate * 100).toFixed(2)}%</span>
+              <span className="text-white/70">APY:</span> <span className="font-semibold">{(Number(account.interestRate || 0) * 100).toFixed(2)}%</span>
             </div>
           )}
-          {account.creditLimit > 0 && (
+          {Number(account.creditLimit || 0) > 0 && (
             <div className="bg-white/20 px-3 py-1.5 rounded-lg text-sm">
-              <span className="text-white/70">Credit Limit:</span> <span className="font-semibold">{formatCurrency(account.creditLimit)}</span>
+              <span className="text-white/70">Credit Limit:</span> <span className="font-semibold">{formatCurrency(Number(account.creditLimit))}</span>
             </div>
           )}
           <div className="bg-white/20 px-3 py-1.5 rounded-lg text-sm">
@@ -181,14 +188,14 @@ export default function AccountDetailPage() {
             <Link href="/cards" className="text-blue-700 text-sm font-medium hover:underline">Manage</Link>
           </div>
           <div className="space-y-3">
-            {account.cards.map((card: any) => (
+            {account.cards.map((card: Partial<PrismaCard>) => (
               <div key={card.id} className="flex items-center gap-4 p-3 rounded-xl bg-gray-50">
                 <CreditCard className="h-8 w-8 text-gray-400" />
                 <div className="flex-1">
                   <p className="font-medium text-gray-900 text-sm">{card.cardType} Card</p>
-                  <p className="text-gray-500 text-xs">•••• •••• •••• {card.cardNumber.slice(-4)}</p>
+                  <p className="text-gray-500 text-xs">•••• •••• •••• {(card.cardNumber || '').slice(-4)}</p>
                 </div>
-                <span className={cn("text-xs px-2 py-1 rounded-full font-medium", getStatusBadgeColor(card.status))}>
+                <span className={cn("text-xs px-2 py-1 rounded-full font-medium", getStatusBadgeColor(String(card.status)))}>
                   {card.status}
                 </span>
               </div>
@@ -210,14 +217,14 @@ export default function AccountDetailPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {account.transactions.map((tx: any) => {
+            {account.transactions.map((tx: PrismaTransaction & { fromAccount?: Partial<Account>; toAccount?: Partial<Account> }) => {
               const sign = getTransactionSign(tx.type, tx.fromAccountId, [String(id)]);
               const txType = String(tx.type || "").toUpperCase();
               const isCredit =
                 txType.includes("CREDIT") ||
                 ["DEPOSIT", "INTEREST", "REFUND"].includes(txType) ||
                 (txType === "TRANSFER" && (String(tx.toAccountId) === String(id) || String(tx.toAccount?.id) === String(id))) ||
-                Number(tx.amount) > 0 ||
+                Number(tx.amount || 0) > 0 ||
                 sign === "+";
               return (
                 <Link key={tx.id} href={`/transactions/${tx.id}`} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors">
@@ -230,7 +237,7 @@ export default function AccountDetailPage() {
                   </div>
                   <div className="text-right">
                     <p className={cn("font-semibold text-sm", isCredit ? "text-green-600" : "text-red-600")}>
-                      {isCredit ? "+" : "-"}{formatCurrency(tx.amount)}
+                      {isCredit ? "+" : "-"}{formatCurrency(Number(tx.amount))}
                     </p>
                     <span className={cn("text-xs px-1.5 py-0.5 rounded font-medium", getStatusBadgeColor(tx.status))}>
                       {tx.status}

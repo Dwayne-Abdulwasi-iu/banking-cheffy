@@ -7,8 +7,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
 
 export default function BeneficiariesPage() {
-  const [beneficiaries, setBeneficiaries] = useState<any[]>([]);
-  const [filtered, setFiltered] = useState<any[]>([]);
+  const [beneficiaries, setBeneficiaries] = useState<Array<{ id: string; beneficiaryName: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
+  const [filtered, setFiltered] = useState<Array<{ id: string; beneficiaryName: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);

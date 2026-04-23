@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-// Use inline Prisma types to avoid namespace export differences
+import type { CardUpdateInputLocal } from '@/lib/prisma-local';
 
 export async function PATCH(
   req: NextRequest,
@@ -22,7 +22,7 @@ export async function PATCH(
 
   if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 });
 
-  let updateData: Partial<any> = {};
+  let updateData: Partial<CardUpdateInputLocal> = {};
 
   if (action === "freeze") {
     if (card.status === "BLOCKED") {
@@ -47,7 +47,7 @@ export async function PATCH(
 
   const updated = await prisma.card.update({
     where: { id },
-    data: updateData as any,
+    data: updateData as CardUpdateInputLocal,
   });
 
   if (action === "freeze" || action === "unfreeze" || action === "block") {

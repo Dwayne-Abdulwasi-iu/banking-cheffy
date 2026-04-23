@@ -4,6 +4,10 @@ import { useEffect, useState, Suspense } from "react";
 import { CheckCircle, Zap, Wifi, Phone, Droplets, Flame, Monitor, Plus } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import type { Account } from '@prisma/client';
+
+type PaymentItem = { id: string; billerCategory: string; billerName: string; billerAccount?: string; amount: number; status?: string; createdAt?: string };
+type BillerType = { name: string; icon: any; bg: string; color: string };
 import { toast } from "sonner";
 
 const BILLERS = [
@@ -16,8 +20,8 @@ const BILLERS = [
 ];
 
 function PaymentsContent() {
-  const [payments, setPayments] = useState<any[]>([]);
-  const [accounts, setAccounts] = useState<any[]>([]);
+  const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -69,7 +73,7 @@ function PaymentsContent() {
     setIsSubmitting(false);
   };
 
-  const ICON_MAP: Record<string, any> = Object.fromEntries(BILLERS.map(b => [b.name, b]));
+  const ICON_MAP: Record<string, BillerType> = Object.fromEntries(BILLERS.map(b => [b.name, b])) as Record<string, BillerType>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -111,8 +115,8 @@ function PaymentsContent() {
           </div>
         ) : (
           <div className="space-y-3">
-            {payments.map((p: any) => {
-              const biller = ICON_MAP[p.billerCategory] || BILLERS[0];
+            {payments.map((p: PaymentItem) => {
+              const biller = ICON_MAP[p.billerCategory] || BILLERS[0] as BillerType;
               return (
                 <div key={p.id} className="flex items-center gap-4 p-4 rounded-xl bg-gray-50">
                   <div className={cn("w-10 h-10 rounded-full flex items-center justify-center", biller.bg)}>
@@ -147,7 +151,7 @@ function PaymentsContent() {
                 <select value={form.accountId} onChange={e => setForm(f => ({ ...f, accountId: e.target.value }))}
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                   <option value="">Select account</option>
-                  {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountName} — {formatCurrency(a.availableBalance)}</option>)}
+                  {accounts.map((a: Account) => <option key={a.id} value={a.id}>{a.accountName} — {formatCurrency(a.availableBalance)}</option>)}
                 </select>
               </div>
               <div>

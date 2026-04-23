@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ArrowDownLeft, Copy, CheckCircle } from "lucide-react";
 import { formatCurrency, formatDateTime, getStatusBadgeColor } from "@/lib/utils";
+import type { Transaction as PrismaTransaction, Account as PrismaAccount } from '@prisma/client';
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -40,6 +41,8 @@ export default function TransactionDetailPage() {
     </div>
   );
 
+  if (!tx) return <div className="max-w-xl mx-auto py-12 text-center text-gray-500">Transaction not found</div>;
+
   const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type) || String(tx.type || "").toUpperCase().includes("CREDIT") || Number(tx.amount) > 0;
 
   const displayCounterpartyName = () => {
@@ -57,10 +60,13 @@ export default function TransactionDetailPage() {
     { label: "Description", value: (typeof tx.description === 'string' && tx.description.startsWith('Admin adjustment')) ? (tx.counterpartyName || (isCredit ? tx.fromAccount?.accountName : tx.toAccount?.accountName) || tx.counterpartyAccountNumber || tx.description) : tx.description },
     tx.fromAccount && { label: "From Account", value: tx.fromAccount.accountName + " · " + tx.fromAccount.accountNumber },
     tx.toAccount && { label: "To Account", value: tx.toAccount.accountName + " · " + tx.toAccount.accountNumber },
-    tx.fee > 0 && { label: "Transaction Fee", value: formatCurrency(tx.fee) },
+    Number(tx.fee || 0) > 0 && { label: "Transaction Fee", value: formatCurrency(tx.fee) },
     tx.balanceAfter !== undefined && { label: "Balance After", value: formatCurrency(tx.balanceAfter) },
     tx.notes && { label: "Notes", value: tx.notes },
-  ].filter(Boolean) as any[];
+  ];
+
+  type Field = { label: string; value: any; badge?: boolean; copy?: boolean };
+  const fieldList = fields.filter(Boolean) as Field[];
 
   return (
     <div className="max-w-xl mx-auto space-y-6">
@@ -81,7 +87,7 @@ export default function TransactionDetailPage() {
       {/* Details */}
       <div className="bg-white border border-gray-100 rounded-2xl p-6 space-y-4">
         <h2 className="font-semibold text-gray-900 border-b border-gray-100 pb-3">Transaction Details</h2>
-        {fields.map((f: any) => (
+        {fieldList.map((f) => (
           <div key={f.label} className="flex items-start justify-between gap-4">
             <p className="text-gray-500 text-sm flex-shrink-0 w-36">{f.label}</p>
             <div className="flex items-center gap-2">

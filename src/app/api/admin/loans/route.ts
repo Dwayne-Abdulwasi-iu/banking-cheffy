@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { WhereInputLocal } from '@/lib/prisma-local';
 // Use inline Prisma types to avoid namespace export differences
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loans: mapped, total });
     }
 
-    const wherePrisma = { status: status } as unknown as import('@prisma/client').Prisma.LoanWhereInput;
+    const wherePrisma = { status: status } as WhereInputLocal;
     const loans = await prisma.loan.findMany({
       where: wherePrisma,
       include: {

@@ -5,10 +5,15 @@ import { Search, ShieldCheck, UserX, UserCheck, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { formatDate, formatCurrency, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import type { User } from '@prisma/client';
+
+type RecentTx = { _id?: unknown; id?: string; description?: string; type?: string; amount?: number; createdAt?: string };
+type AdminActionPayload = { userId: string; action: string };
+type AdminAdjustPayload = { userId: string; action: 'adjust-balance'; amount: number; counterpartyName?: string; counterpartyAccountNumber?: string };
 import { toast } from "sonner";
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -18,7 +23,7 @@ export default function AdminUsersPage() {
   const [modalUserId, setModalUserId] = useState<string | null>(null);
   const [modalUserName, setModalUserName] = useState<string | null>(null);
   const [origBalance, setOrigBalance] = useState<number>(0);
-  const [recentTxs, setRecentTxs] = useState<any[]>([]);
+  const [recentTxs, setRecentTxs] = useState<RecentTx[]>([]);
   const [amountInput, setAmountInput] = useState<string>("0");
   const [counterpartyNameInput, setCounterpartyNameInput] = useState<string>("");
   const [counterpartyAccountInput, setCounterpartyAccountInput] = useState<string>("");
@@ -40,7 +45,7 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const payload: any = { userId, action: act };
+    const payload: AdminActionPayload = { userId, action: act };
     const res = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     if (res.ok) { toast.success("User updated"); load(); }
     else toast.error("Failed to update user");
@@ -56,7 +61,7 @@ export default function AdminUsersPage() {
       setOrigBalance(Number(info.account?.balance ?? info.account?.availableBalance ?? 0));
       setRecentTxs(info.recentTransactions || []);
       // derive user display name from users list
-      const u = users.find((x:any)=>x.id===userId);
+      const u = users.find((x) => x.id === userId);
       setModalUserName(u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() : null);
       setAmountInput("0");
       setCounterpartyNameInput("");
@@ -125,7 +130,7 @@ export default function AdminUsersPage() {
 
         {isLoading ? (
           <div className="p-6 space-y-3">{[...Array(6)].map((_, i) => <div key={i} className="h-14 bg-gray-100 rounded-xl animate-pulse" />)}</div>
-        ) : users.map((u: any) => (
+        ) : users.map((u) => (
           <div key={u.id} className="grid grid-cols-12 gap-4 px-6 py-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
             <div className="col-span-3 flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
@@ -133,7 +138,7 @@ export default function AdminUsersPage() {
               </div>
               <div>
                 <p className="font-medium text-gray-900 text-sm">{u.firstName} {u.lastName}</p>
-                <p className="text-gray-400 text-xs">{u._count?.accounts || 0} accounts</p>
+                <p className="text-gray-400 text-xs">{(u as any)._count?.accounts || 0} accounts</p>
               </div>
             </div>
             <div className="col-span-3 text-sm text-gray-600 truncate">{u.email}</div>
@@ -214,12 +219,12 @@ export default function AdminUsersPage() {
               <div className="mt-6">
                 <label className="text-sm text-black">Recent Transactions</label>
                 <div className="mt-2 max-h-40 overflow-auto space-y-2">
-                  {recentTxs.length ? recentTxs.map((t:any)=> (
-                    <div key={t._id || t.id} className="flex justify-between text-sm text-black border-b pb-2">
-                      <div>{t.description || t.type || ''}</div>
-                      <div className="text-black">{t.amount ? formatCurrency(t.amount) : ''} <span className="text-xs text-black">{t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}</span></div>
-                    </div>
-                  )) : <div className="text-sm text-black">No recent transactions</div>}
+                          {recentTxs.length ? recentTxs.map((t) => (
+                              <div key={String(t._id ?? t.id)} className="flex justify-between text-sm text-black border-b pb-2">
+                                <div>{t.description || t.type || ''}</div>
+                                <div className="text-black">{t.amount ? formatCurrency(t.amount) : ''} <span className="text-xs text-black">{t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}</span></div>
+                              </div>
+                            )) : <div className="text-sm text-black">No recent transactions</div>}
                 </div>
               </div>
 

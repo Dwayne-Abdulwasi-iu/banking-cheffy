@@ -5,11 +5,14 @@ import { CreditCard, Lock, Unlock, PlusCircle, ShieldAlert, Settings, Eye, EyeOf
 import { formatDate, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import type { Card as PrismaCard, Account as PrismaAccount } from '@prisma/client';
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function CardsPage() {
-  const [cards, setCards] = useState<any[]>([]);
-  const [accounts, setAccounts] = useState<any[]>([]);
+  type CardWithExtras = Partial<PrismaCard> & Record<string, any> & { dailyLimit?: number | any; onlinePurchases?: boolean; internationalTransactions?: boolean; contactlessEnabled?: boolean };
+  type AccountShort = Partial<PrismaAccount>;
+  const [cards, setCards] = useState<CardWithExtras[]>([]);
+  const [accounts, setAccounts] = useState<AccountShort[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedCard, setSelectedCard] = useState<any>(null);
@@ -115,14 +118,14 @@ export default function CardsPage() {
 
                 <div className="mb-4">
                   <p className="font-mono text-lg tracking-widest">
-                    •••• •••• •••• {card.cardNumber.slice(-4)}
+                    •••• •••• •••• {(card.cardNumber || '').slice(-4)}
                   </p>
                 </div>
 
                 <div className="flex items-end justify-between">
                   <div>
                     <p className="text-white/60 text-xs mb-0.5">Card Holder</p>
-                    <p className="font-semibold">{card.cardholderName}</p>
+                    <p className="font-semibold">{String(card.cardholderName || '')}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-white/60 text-xs mb-0.5">Expires</p>
@@ -142,7 +145,7 @@ export default function CardsPage() {
                   </button>
                 )}
                 {card.status !== "BLOCKED" && (
-                  <button onClick={() => blockCard(card.id)}
+                  <button onClick={() => blockCard(String(card.id))}
                     className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
                     <ShieldAlert className="h-3.5 w-3.5" /> Block
                   </button>
@@ -176,10 +179,10 @@ export default function CardsPage() {
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">Link to Account</label>
-                <select value={newCard.accountId} onChange={e => setNewCard(n => ({ ...n, accountId: e.target.value }))}
+                  <select value={newCard.accountId} onChange={e => setNewCard(n => ({ ...n, accountId: e.target.value }))}
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">Select account</option>
-                  {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
+                  {accounts.map((a) => <option key={String(a.id)} value={String(a.id)}>{a.accountName}</option>)}
                 </select>
               </div>
               <div>
@@ -215,9 +218,9 @@ export default function CardsPage() {
   );
 }
 
-function CardSettingsModal({ card, onClose, onSave }: { card: any; onClose: () => void; onSave: () => void }) {
-  const [limits, setLimits] = useState({
-    dailyLimit: card.dailyLimit || 1000,
+function CardSettingsModal({ card, onClose, onSave }: { card: Partial<PrismaCard> & Record<string, any>; onClose: () => void; onSave: () => void }) {
+  const [limits, setLimits] = useState<{ dailyLimit: number; onlinePurchases: boolean; internationalTransactions: boolean; contactlessEnabled: boolean }>({
+    dailyLimit: Number(card.dailyLimit) || 1000,
     onlinePurchases: card.onlinePurchases ?? true,
     internationalTransactions: card.internationalTransactions ?? false,
     contactlessEnabled: card.contactlessEnabled ?? true,
@@ -238,7 +241,7 @@ function CardSettingsModal({ card, onClose, onSave }: { card: any; onClose: () =
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
         <h2 className="text-xl font-bold text-gray-900 mb-5">Card Settings</h2>
-        <p className="text-sm text-gray-500 mb-5">•••• •••• •••• {card.cardNumber.slice(-4)}</p>
+        <p className="text-sm text-gray-500 mb-5">•••• •••• •••• {(card.cardNumber || '').slice(-4)}</p>
 
         <div className="space-y-5">
           <div>
@@ -253,18 +256,18 @@ function CardSettingsModal({ card, onClose, onSave }: { card: any; onClose: () =
             </div>
           </div>
 
-          {[
-            { key: "onlinePurchases", label: "Online Purchases" },
-            { key: "internationalTransactions", label: "International Transactions" },
-            { key: "contactlessEnabled", label: "Contactless Payments" },
-          ].map(({ key, label }) => (
+          {([
+            { key: 'onlinePurchases', label: 'Online Purchases' },
+            { key: 'internationalTransactions', label: 'International Transactions' },
+            { key: 'contactlessEnabled', label: 'Contactless Payments' },
+          ] as const).map(({ key, label }) => (
             <div key={key} className="flex items-center justify-between">
               <span className="text-sm font-medium text-gray-700">{label}</span>
-              <button onClick={() => setLimits(l => ({ ...l, [key]: !(l as any)[key] }))}
+              <button onClick={() => setLimits(l => ({ ...l, [key]: !l[key as keyof typeof l] }))}
                 className={cn("relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
-                  (limits as any)[key] ? "bg-blue-600" : "bg-gray-200")}>
+                  limits[key as keyof typeof limits] ? "bg-blue-600" : "bg-gray-200")}>
                 <span className={cn("inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
-                  (limits as any)[key] ? "translate-x-6" : "translate-x-1")} />
+                  limits[key as keyof typeof limits] ? "translate-x-6" : "translate-x-1")} />
               </button>
             </div>
           ))}

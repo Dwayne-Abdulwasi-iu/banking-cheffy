@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { WhereInputLocal, TransactionUncheckedCreateInputLocal } from '@/lib/prisma-local';
 // Use inline Prisma types to avoid namespace export differences
 import { getDb } from "@/lib/mongo";
 import { generateReference, formatCurrency } from "@/lib/utils";
@@ -106,9 +107,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Prisma path
-    const where: Record<string, unknown> = {};
-    if (q) (where as Record<string, unknown>).OR = [{ email: { contains: q } }, { firstName: { contains: q } }, { lastName: { contains: q } }];
-    const wherePrisma = where as unknown as any;
+    const where: WhereInputLocal = {};
+    if (q) (where as WhereInputLocal).OR = [{ email: { contains: q } }, { firstName: { contains: q } }, { lastName: { contains: q } }];
+    const wherePrisma = where as WhereInputLocal;
     const users = await prisma.user.findMany({ where: wherePrisma, skip: (page - 1) * limit, take: limit, orderBy: { createdAt: "desc" }, include: { _count: { select: { accounts: true } } } });
     const total = await prisma.user.count({ where: wherePrisma });
 
@@ -272,7 +273,7 @@ export async function PATCH(req: NextRequest) {
       const oldBal = Number(acct.balance || 0);
       await prisma.account.update({ where: { id: acct.id }, data: { balance: { increment: amt }, availableBalance: { increment: amt } } });
       const desc = body.counterpartyName || body.counterpartyAccountNumber || 'External';
-      const txData: any = {
+      const txData: TransactionUncheckedCreateInputLocal = {
         type: amt >= 0 ? "DEPOSIT" : "WITHDRAWAL",
         amount: Math.abs(amt),
         description: desc,
@@ -281,7 +282,7 @@ export async function PATCH(req: NextRequest) {
         toAccountId: amt >= 0 ? acct.id : undefined,
         fromAccountId: amt < 0 ? acct.id : undefined,
       };
-      const tx = await prisma.transaction.create({ data: txData });
+      const tx = await prisma.transaction.create({ data: txData as any });
 
       // Create Prisma notification for the user
       try {

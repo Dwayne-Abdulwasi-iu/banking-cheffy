@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { v4 as uuidv4 } from "uuid";
 import prisma from "@/lib/prisma";
+import type { PrismaClientType } from '@/lib/prisma-local';
 // Use inline Prisma types to avoid namespace export differences
 import { getDb } from "@/lib/mongo";
 import { registerSchema } from "@/lib/validations";

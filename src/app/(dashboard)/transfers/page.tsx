@@ -7,6 +7,7 @@ import { z } from "zod";
 import Link from "next/link";
 import { ArrowRightLeft, Info, CheckCircle, Users } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import type { Transaction as PrismaTransaction } from '@prisma/client';
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -24,18 +25,18 @@ const schema = z.object({
 type TransferInput = z.infer<typeof schema>;
 
 function TransferContent() {
-  const [accounts, setAccounts] = useState<any[]>([]);
-  const [beneficiaries, setBeneficiaries] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<Array<{ id: string; accountName: string; availableBalance: number }>>([]);
+  const [beneficiaries, setBeneficiaries] = useState<Array<{ id: string; beneficiaryName: string; bankName?: string; accountNumber?: string }>>([]);
   const [transferType, setTransferType] = useState<"internal" | "external" | "beneficiary">("internal");
   const [step, setStep] = useState<"form" | "confirm" | "success">("form");
-  const [successTx, setSuccessTx] = useState<any>(null);
+  const [successTx, setSuccessTx] = useState<PrismaTransaction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const defaultFrom = (typeof window !== "undefined") ? (new URLSearchParams(window.location.search).get("from") ?? "") : "";
 
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<TransferInput>({
     resolver: zodResolver(schema),
-    defaultValues: { fromAccountId: defaultFrom, amount: undefined as any, description: "" },
+    defaultValues: { fromAccountId: defaultFrom, amount: undefined as number | undefined, description: "" },
   });
 
   const watched = watch();
@@ -60,7 +61,7 @@ function TransferContent() {
     if (step === "form") { setStep("confirm"); return; }
 
     setIsSubmitting(true);
-    const payload: any = { fromAccountId: data.fromAccountId, amount: data.amount, description: data.description };
+    const payload: Record<string, unknown> = { fromAccountId: data.fromAccountId, amount: data.amount, description: data.description };
 
     if (transferType === "internal") payload.toAccountId = data.toAccountId;
     else if (transferType === "beneficiary") payload.beneficiaryId = data.beneficiaryId;
@@ -153,7 +154,7 @@ function TransferContent() {
               ) : (
                 <select {...register("beneficiaryId")} className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                   <option value="">Select beneficiary</option>
-                  {beneficiaries.map((b: any) => <option key={b.id} value={b.id}>{b.beneficiaryName} — {b.bankName}</option>)}
+                  {beneficiaries.map((b) => <option key={b.id} value={b.id}>{b.beneficiaryName} — {b.bankName}</option>)}
                 </select>
               )}
             </div>

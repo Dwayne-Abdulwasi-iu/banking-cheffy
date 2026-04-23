@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-// Use inline Prisma types to avoid namespace export differences
+import type { UserUpdateInputLocal } from '@/lib/prisma-local';
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   if (dateOfBirth) userUpdate.dateOfBirth = new Date(dateOfBirth);
   if (address) userUpdate.address = address;
   if (Object.keys(userUpdate).length > 0) {
-    await prisma.user.update({ where: { id: session.user.id }, data: userUpdate as any });
+    await prisma.user.update({ where: { id: session.user.id }, data: userUpdate as UserUpdateInputLocal });
   }
 
   await prisma.notification.create({

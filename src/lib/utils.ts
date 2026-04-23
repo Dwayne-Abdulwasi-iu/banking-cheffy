@@ -5,11 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(
-  amount: number | string | null | undefined,
-  currency = "USD"
-): string {
-  const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
+export function formatCurrency(amount: any, currency = "USD"): string {
+  const n = amount === null || amount === undefined ? 0 : (typeof amount === "string" ? parseFloat(amount) : Number(amount));
+  const num = Number.isNaN(n) ? 0 : n;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,

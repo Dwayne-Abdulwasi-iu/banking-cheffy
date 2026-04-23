@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 // Use inline Prisma types to avoid namespace export differences
 import type { TransactionType, TransactionStatus } from '@prisma/client';
+import type { TransactionWhereInputLocal } from '@/lib/prisma-local';
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
     const userAccounts = await prisma.account.findMany({ where: { userId: session.user.id }, select: { id: true } });
     const accountIds = userAccounts.map((a) => a.id);
 
-    const whereBase: any = {
+    const whereBase: TransactionWhereInputLocal = {
       OR: [
         { fromAccountId: { in: accountIds } },
         { toAccountId: { in: accountIds } },
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
     if (type) where.type = type as unknown as TransactionType;
     if (status) where.status = status as unknown as TransactionStatus;
     if (search) {
-      (where as any).AND = [
+      (where as TransactionWhereInputLocal).AND = [
         {
           OR: [
             { description: { contains: search, mode: "insensitive" } },
@@ -118,7 +119,7 @@ export async function GET(req: NextRequest) {
       const createdObj: Record<string, unknown> = {};
       if (startDate) createdObj.gte = new Date(startDate);
       if (endDate) createdObj.lte = new Date(new Date(endDate).setHours(23, 59, 59));
-      (where as any).createdAt = createdObj as unknown as any;
+      (where as TransactionWhereInputLocal).createdAt = createdObj as unknown as TransactionWhereInputLocal;
     }
 
     const [transactions, total] = await Promise.all([

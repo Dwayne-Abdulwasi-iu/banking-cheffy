@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { Prisma } from '@prisma/client';
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
@@ -74,8 +75,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loans: mapped, total });
     }
 
-    // Avoid relying on Prisma namespace types in runtime build; cast to `any` for compatibility
-    const wherePrisma = { status: status } as unknown as any;
+    const wherePrisma = { status: status } as unknown as Prisma.LoanWhereInput;
     const loans = await prisma.loan.findMany({
       where: wherePrisma,
       include: {

@@ -8,7 +8,7 @@ import {
 } from "@/lib/utils";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
-// Removed Prisma import for compatibility with current Prisma client types
+import type { Prisma } from '@prisma/client';
 
 interface MongoCard {
   _id?: unknown;
@@ -118,14 +118,14 @@ export async function POST(req: NextRequest) {
       userId: session.user.id,
       accountId,
       cardNumber,
-      cardType: cardType as unknown as any,
+      cardType: cardType as unknown as Prisma.CardUncheckedCreateInput['cardType'],
       cardName,
       expiryMonth,
       expiryYear,
       cvv,
       lastFourDigits: cardNumber.slice(-4),
       isVirtual: isVirtual ?? false,
-    } as any,
+    } as Prisma.CardUncheckedCreateInput,
   });
 
   await prisma.notification.create({

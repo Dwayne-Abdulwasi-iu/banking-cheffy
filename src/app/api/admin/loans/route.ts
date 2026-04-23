@@ -74,7 +74,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loans: mapped, total });
     }
 
-    const wherePrisma = { status: status } as unknown as import('@prisma/client').Prisma.LoanWhereInput;
+    // Avoid relying on Prisma namespace types in runtime build; cast to `any` for compatibility
+    const wherePrisma = { status: status } as unknown as any;
     const loans = await prisma.loan.findMany({
       where: wherePrisma,
       include: {

@@ -39,10 +39,22 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
+  // fetchNotifications defined below; hoist it here to avoid calling before declaration
+  const fetchNotifications = async () => {
+    try {
+      const res = await fetch("/api/notifications");
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications.slice(0, 10));
+        setUnreadCount(data.unreadCount);
+      }
+    } catch {}
+  };
+
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    const t = setTimeout(() => fetchNotifications(), 0);
+    const interval = setInterval(() => fetchNotifications(), 30000);
+    return () => { clearTimeout(t); clearInterval(interval); };
   }, []);
 
   useEffect(() => {
@@ -54,16 +66,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const fetchNotifications = async () => {
-    try {
-      const res = await fetch("/api/notifications");
-      if (res.ok) {
-        const data = await res.json();
-        setNotifications(data.notifications.slice(0, 10));
-        setUnreadCount(data.unreadCount);
-      }
-    } catch {}
-  };
+  
 
   const markAllRead = async () => {
     await fetch("/api/notifications", {

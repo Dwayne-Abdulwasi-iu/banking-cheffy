@@ -12,20 +12,19 @@ const TX_TYPES = ["ALL", "DEPOSIT", "WITHDRAWAL", "TRANSFER", "BILL_PAYMENT", "L
 const TX_STATUS = ["ALL", "PENDING", "COMPLETED", "FAILED", "REVERSED"];
 
 function TransactionsContent() {
-  // read account from URL once on mount
-  const [initialAccount, setInitialAccount] = useState("");
   const [transactions, setTransactions] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [filters, setFilters] = useState({
-    search: "",
-    type: "ALL",
-    status: "ALL",
-    accountId: "",
-    from: "",
-    to: "",
+  const [filters, setFilters] = useState(() => {
+    if (typeof window === "undefined") return { search: "", type: "ALL", status: "ALL", accountId: "", from: "", to: "" };
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      return { search: "", type: "ALL", status: "ALL", accountId: sp.get("account") || "", from: "", to: "" };
+    } catch {
+      return { search: "", type: "ALL", status: "ALL", accountId: "", from: "", to: "" };
+    }
   });
   const pageSize = 20;
 
@@ -33,15 +32,7 @@ function TransactionsContent() {
     fetch("/api/accounts").then(r => r.json()).then(d => setAccounts(Array.isArray(d) ? d : []));
   }, []);
 
-  useEffect(() => {
-    const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const acc = sp.get("account");
-    if (acc) setFilters(f => ({ ...f, accountId: acc }));
-  }, []);
-
-  useEffect(() => {
-    loadTransactions();
-  }, [page, filters]);
+  // `filters.accountId` initialized from URL during state initialization above
 
   const loadTransactions = async () => {
     setIsLoading(true);
@@ -61,6 +52,11 @@ function TransactionsContent() {
     setTotal(data.total || 0);
     setIsLoading(false);
   };
+
+  useEffect(() => {
+    const t = setTimeout(() => loadTransactions(), 0);
+    return () => clearTimeout(t);
+  }, [page, filters]);
 
   const exportCSV = () => {
     const rows = [

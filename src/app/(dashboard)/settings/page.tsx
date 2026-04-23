@@ -16,7 +16,15 @@ const TABS = [
 
 export default function SettingsPage() {
   const { data: session, update } = useSession();
-  const [activeTab, setActiveTab] = useState("profile");
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window === "undefined") return "profile";
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      return sp.get("tab") || "profile";
+    } catch {
+      return "profile";
+    }
+  });
   const [profile, setProfile] = useState({ firstName: "", lastName: "", phone: "", address: "", city: "", state: "", country: "US", postalCode: "" });
   const [password, setPassword] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [kyc, setKyc] = useState({ documentType: "PASSPORT", documentNumber: "", dateOfBirth: "", address: "" });
@@ -40,11 +48,7 @@ export default function SettingsPage() {
     });
   }, []);
 
-  useEffect(() => {
-    const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const tab = sp.get("tab");
-    if (tab) setActiveTab(tab);
-  }, []);
+  // initial tab computed in useState to avoid setState inside an effect
 
   const saveProfile = async () => {
     setIsSaving(true);

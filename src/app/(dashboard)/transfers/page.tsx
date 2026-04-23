@@ -30,9 +30,11 @@ function TransferContent() {
   const [successTx, setSuccessTx] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const defaultFrom = (typeof window !== "undefined") ? (new URLSearchParams(window.location.search).get("from") ?? "") : "";
+
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<TransferInput>({
     resolver: zodResolver(schema),
-    defaultValues: { fromAccountId: "", amount: undefined as any, description: "" },
+    defaultValues: { fromAccountId: defaultFrom, amount: undefined as any, description: "" },
   });
 
   const watched = watch();
@@ -47,11 +49,7 @@ function TransferContent() {
     });
   }, []);
 
-  useEffect(() => {
-    const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const from = sp.get("from");
-    if (from) setValue("fromAccountId", from);
-  }, [setValue]);
+  // defaultFrom is applied via defaultValues above; no setValue in effect required
 
   const fromAccount = accounts.find(a => a.id === watched.fromAccountId);
   const toAccount = accounts.find(a => a.id === watched.toAccountId);

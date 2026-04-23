@@ -17,8 +17,6 @@ export default function CardsPage() {
   const [newCard, setNewCard] = useState({ accountId: "", cardType: "DEBIT", cardholderName: "" });
   const [isCreating, setIsCreating] = useState(false);
 
-  useEffect(() => { load(); }, []);
-
   const load = async () => {
     const [cardsRes, accsRes] = await Promise.all([fetch("/api/cards"), fetch("/api/accounts")]);
     const cardsData = await cardsRes.json();
@@ -27,6 +25,8 @@ export default function CardsPage() {
     setAccounts(Array.isArray(accsData) ? accsData : []);
     setIsLoading(false);
   };
+
+  useEffect(() => { const t = setTimeout(() => load(), 0); return () => clearTimeout(t); }, []);
 
   const toggleFreeze = async (card: any) => {
     const action = card.status === "ACTIVE" ? "freeze" : card.status === "FROZEN" ? "unfreeze" : null;

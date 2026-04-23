@@ -31,8 +31,6 @@ export default function LoansPage() {
     employmentStatus: "EMPLOYED",
   });
 
-  useEffect(() => { load(); }, []);
-
   const load = async () => {
     const [lr, ar] = await Promise.all([fetch("/api/loans"), fetch("/api/accounts")]);
     const ld = await lr.json(); const ad = await ar.json();
@@ -40,6 +38,8 @@ export default function LoansPage() {
     setAccounts(Array.isArray(ad) ? ad : []);
     setIsLoading(false);
   };
+
+  useEffect(() => { const t = setTimeout(() => load(), 0); return () => clearTimeout(t); }, []);
 
   const applyLoan = async () => {
     if (!form.loanType || !form.amount || !form.purpose || !form.disbursementAccountId) {

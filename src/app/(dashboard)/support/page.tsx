@@ -20,6 +20,7 @@ export default function SupportPage() {
   const [form, setForm] = useState({ subject: "", category: "", description: "", priority: "MEDIUM" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [ticketRef, setTicketRef] = useState<string | null>(null);
 
   const submit = async () => {
     if (!form.subject || !form.category || !form.description) { toast.error("Please fill all fields"); return; }
@@ -27,8 +28,13 @@ export default function SupportPage() {
     const res = await fetch("/api/support", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
     });
-    if (res.ok) { setSubmitted(true); toast.success("Ticket submitted! We'll respond within 24 hours."); }
-    else toast.error("Failed to submit ticket. Please try again.");
+    if (res.ok) {
+      // generate a stable reference once and show it
+      const ref = Math.random().toString(36).slice(2, 10).toUpperCase();
+      setTicketRef(ref);
+      setSubmitted(true);
+      toast.success("Ticket submitted! We'll respond within 24 hours.");
+    } else toast.error("Failed to submit ticket. Please try again.");
     setIsSubmitting(false);
   };
 
@@ -88,7 +94,7 @@ export default function SupportPage() {
                 <MessageSquare className="h-8 w-8 text-green-600" />
               </div>
               <p className="font-semibold text-gray-900">Ticket Submitted!</p>
-              <p className="text-sm text-gray-500 mt-2">We'll get back to you within 24 hours via email. Reference: #{Math.random().toString(36).slice(2, 10).toUpperCase()}</p>
+              <p className="text-sm text-gray-500 mt-2">We'll get back to you within 24 hours via email. Reference: #{ticketRef}</p>
               <button onClick={() => { setSubmitted(false); setForm({ subject: "", category: "", description: "", priority: "MEDIUM" }); }}
                 className="mt-4 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
                 Submit Another

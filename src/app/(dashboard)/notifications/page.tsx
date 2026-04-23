@@ -27,14 +27,14 @@ export default function NotificationsPage() {
   const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => { load(); }, []);
-
   const load = async () => {
     const res = await fetch("/api/notifications?limit=50");
     const data = await res.json();
     setNotifications(data.notifications || []);
     setIsLoading(false);
   };
+
+  useEffect(() => { const t = setTimeout(() => load(), 0); return () => clearTimeout(t); }, []);
 
   const markAllRead = async () => {
     await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "mark-all-read" }) });

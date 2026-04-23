@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
@@ -77,18 +77,20 @@ export default function DashboardPage() {
   );
   const activeAccounts = accounts.filter((a) => a.status === "ACTIVE");
 
-  // Generate spending area chart data (last 7 days)
-  const spendingData = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const income = Math.random() * 1000 + 200;
-    const expenses = Math.random() * 800 + 100;
-    return {
-      day: d.toLocaleDateString("en-US", { weekday: "short" }),
-      income: parseFloat(income.toFixed(2)),
-      expenses: parseFloat(expenses.toFixed(2)),
-    };
-  });
+  // Generate spending area chart data (last 7 days) once
+  const spendingData = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      const income = Math.random() * 1000 + 200;
+      const expenses = Math.random() * 800 + 100;
+      return {
+        day: d.toLocaleDateString("en-US", { weekday: "short" }),
+        income: parseFloat(income.toFixed(2)),
+        expenses: parseFloat(expenses.toFixed(2)),
+      };
+    });
+  }, []);
 
   // Account type pie chart data
   const accountPieData = accounts.map((acc, i) => ({

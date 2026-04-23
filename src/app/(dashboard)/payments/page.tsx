@@ -23,14 +23,15 @@ function PaymentsContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  const [form, setForm] = useState({
-    accountId: "",
-    billerName: "",
-    billerCategory: "",
-    billerAccount: "",
-    amount: "",
-    description: "",
-  });
+    const [form, setForm] = useState(() => {
+      if (typeof window === "undefined") return { accountId: "", billerName: "", billerCategory: "", billerAccount: "", amount: "", description: "" };
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        return { accountId: sp.get("from") || "", billerName: "", billerCategory: "", billerAccount: "", amount: "", description: "" };
+      } catch {
+        return { accountId: "", billerName: "", billerCategory: "", billerAccount: "", amount: "", description: "" };
+      }
+    });
 
   useEffect(() => {
     Promise.all([
@@ -43,11 +44,7 @@ function PaymentsContent() {
     });
   }, []);
 
-  useEffect(() => {
-    const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const from = sp.get("from");
-    if (from) setForm(f => ({ ...f, accountId: from }));
-  }, []);
+  // `form.accountId` initialized from URL in state initializer above
 
   const submit = async () => {
     if (!form.accountId || !form.billerName || !form.billerAccount || !form.amount) {

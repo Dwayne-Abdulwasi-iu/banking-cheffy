@@ -45,7 +45,9 @@ export async function GET(req: NextRequest) {
       prisma.auditLog.count({ where }),
     ]);
 
-    const mapped = items.map(a => ({ id: a.id, userId: a.userId || null, action: a.action, entity: a.entity || null, entityId: a.entityId || null, oldValues: a.oldValues || null, newValues: a.newValues || null, ipAddress: a.ipAddress || null, userAgent: a.userAgent || null, success: !!a.success, errorMessage: a.errorMessage || null, createdAt: a.createdAt }));
+    // typing `a` explicitly prevents implicit `any` errors during build
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const mapped = items.map((a: any) => ({ id: a.id, userId: a.userId || null, action: a.action, entity: a.entity || null, entityId: a.entityId || null, oldValues: a.oldValues || null, newValues: a.newValues || null, ipAddress: a.ipAddress || null, userAgent: a.userAgent || null, success: !!a.success, errorMessage: a.errorMessage || null, createdAt: a.createdAt }));
     return NextResponse.json({ items: mapped, total, page });
   } catch (err: any) {
     console.error("GET /api/admin/audits error:", err);

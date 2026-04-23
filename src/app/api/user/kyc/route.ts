@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   if (dateOfBirth) userUpdate.dateOfBirth = new Date(dateOfBirth);
   if (address) userUpdate.address = address;
   if (Object.keys(userUpdate).length > 0) {
-    await prisma.user.update({ where: { id: session.user.id }, data: userUpdate as import('@prisma/client').Prisma.UserUpdateInput });
+    await prisma.user.update({ where: { id: session.user.id }, data: userUpdate as any });
   }
 
   await prisma.notification.create({

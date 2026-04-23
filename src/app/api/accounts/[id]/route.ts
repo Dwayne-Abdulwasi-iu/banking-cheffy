@@ -134,7 +134,7 @@ export async function PATCH(
 
   const account = await prisma.account.updateMany({
     where: { id, userId: session.user.id },
-    data: updateData as unknown as import('@prisma/client').Prisma.AccountUpdateManyMutationInput,
+    data: updateData as unknown as any,
   });
 
   if (!account.count) {

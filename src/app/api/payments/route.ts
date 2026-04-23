@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Bill payment successful", transaction: { ...txDoc, id: String(txRes.insertedId), _id: txRes.insertedId } }, { status: 200 });
     }
 
-    const result = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: any) => {
       const account = await tx.account.findFirst({
         where: { id: accountId, userId: session.user.id, status: "ACTIVE" },
       });

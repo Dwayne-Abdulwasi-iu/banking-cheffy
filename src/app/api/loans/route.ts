@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
     const loan = await prisma.loan.create({
       data: {
         userId: session.user.id,
-        loanType: loanType as unknown as import('@prisma/client').Prisma.LoanUncheckedCreateInput['loanType'],
+        loanType: loanType as unknown as any,
         status: "PENDING",
         principalAmount: principal,
         interestRate,
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
         totalAmount,
         remainingBalance: totalAmount,
         purpose,
-      } as import('@prisma/client').Prisma.LoanUncheckedCreateInput,
+      } as any,
     });
 
     await prisma.notification.create({

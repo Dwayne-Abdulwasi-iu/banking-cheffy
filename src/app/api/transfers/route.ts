@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const totalDebit = transferAmount + fee;
 
   try {
-    const result = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: any) => {
       // Lock and get from account
       const fromAccount = await tx.account.findFirst({
         where: { id: fromAccountId, userId: session.user.id, status: "ACTIVE" },

@@ -118,14 +118,14 @@ export async function POST(req: NextRequest) {
       userId: session.user.id,
       accountId,
       cardNumber,
-      cardType: cardType as unknown as import('@prisma/client').Prisma.CardUncheckedCreateInput['cardType'],
+      cardType: cardType as unknown as any,
       cardName,
       expiryMonth,
       expiryYear,
       cvv,
       lastFourDigits: cardNumber.slice(-4),
       isVirtual: isVirtual ?? false,
-    } as import('@prisma/client').Prisma.CardUncheckedCreateInput,
+    } as any,
   });
 
   await prisma.notification.create({

@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      user = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+      user = await prisma.$transaction(async (tx: any) => {
         const newUser = await tx.user.create({
           data: {
             email: email.toLowerCase(),
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
       const db = await getDb();
       const vt = db.collection("verificationTokens");
       await vt.insertOne({
-        identifier: user.email,
+        identifier: user!.email,
         token,
         expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
         type: "EMAIL",
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
     } else {
       await prisma.verificationToken.create({
         data: {
-          identifier: user.email,
+          identifier: user!.email,
           token,
           expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
           type: "EMAIL",
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      await sendVerificationEmail(user.email, user.firstName ?? "", token);
+      await sendVerificationEmail(user!.email, user!.firstName ?? "", token);
     } catch (emailError) {
       console.error("Failed to send verification email:", emailError);
     }
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
       {
         message:
           "Account created successfully. Please check your email to verify your account.",
-        userId: user.id,
+        userId: user!.id,
       },
       { status: 201 }
     );

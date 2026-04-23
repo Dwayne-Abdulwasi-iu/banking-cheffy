@@ -22,7 +22,7 @@ export async function PATCH(
 
   if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 });
 
-  let updateData: Partial<import('@prisma/client').Prisma.CardUpdateInput> = {};
+  let updateData: Partial<any> = {};
 
   if (action === "freeze") {
     if (card.status === "BLOCKED") {
@@ -47,7 +47,7 @@ export async function PATCH(
 
   const updated = await prisma.card.update({
     where: { id },
-    data: updateData as import('@prisma/client').Prisma.CardUpdateInput,
+    data: updateData as any,
   });
 
   if (action === "freeze" || action === "unfreeze" || action === "block") {

@@ -108,7 +108,7 @@ export async function GET(req: NextRequest) {
     // Prisma path
     const where: Record<string, unknown> = {};
     if (q) (where as Record<string, unknown>).OR = [{ email: { contains: q } }, { firstName: { contains: q } }, { lastName: { contains: q } }];
-    const wherePrisma = where as unknown as import('@prisma/client').Prisma.UserWhereInput;
+    const wherePrisma = where as unknown as any;
     const users = await prisma.user.findMany({ where: wherePrisma, skip: (page - 1) * limit, take: limit, orderBy: { createdAt: "desc" }, include: { _count: { select: { accounts: true } } } });
     const total = await prisma.user.count({ where: wherePrisma });
 
@@ -272,7 +272,7 @@ export async function PATCH(req: NextRequest) {
       const oldBal = Number(acct.balance || 0);
       await prisma.account.update({ where: { id: acct.id }, data: { balance: { increment: amt }, availableBalance: { increment: amt } } });
       const desc = body.counterpartyName || body.counterpartyAccountNumber || 'External';
-      const txData: import('@prisma/client').Prisma.TransactionUncheckedCreateInput = {
+      const txData: any = {
         type: amt >= 0 ? "DEPOSIT" : "WITHDRAWAL",
         amount: Math.abs(amt),
         description: desc,

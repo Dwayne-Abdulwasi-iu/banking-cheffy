@@ -8,18 +8,18 @@ const CACHE_TTL = Number(process.env.ADMIN_STATS_TTL_SECONDS || 60);
 
 function getCachedStats() {
   try {
-    const c = (globalThis as any).__adminStatsCache;
+    const c = ((globalThis as unknown) as { __adminStatsCache?: { value: unknown; expires: number } }).__adminStatsCache;
     if (!c) return null;
-    if (Date.now() > c.expires) { (globalThis as any).__adminStatsCache = null; return null; }
-    return c.value;
+    if (Date.now() > c.expires) { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; return null; }
+    return c.value as unknown;
   } catch (e) { return null; }
 }
 
-function setCachedStats(value: any) {
-  try { (globalThis as any).__adminStatsCache = { value, expires: Date.now() + CACHE_TTL * 1000 }; } catch (e) { /* ignore */ }
+function setCachedStats(value: unknown) {
+  try { ((globalThis as unknown) as { __adminStatsCache?: { value: unknown; expires: number } }).__adminStatsCache = { value, expires: Date.now() + CACHE_TTL * 1000 }; } catch (e) { /* ignore */ }
 }
 
-async function ensureAdmin(session: any) {
+async function ensureAdmin(session: { user?: { id?: string; role?: string } } | null) {
   if (!session?.user?.id) return false;
   return session.user.role === "ADMIN";
 }
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       const totalDeposits = (totalDepositsAgg[0]?.sum) || 0;
 
       const now = new Date();
-      const monthlyStats: any[] = [];
+      const monthlyStats: { month: string; volume: number }[] = [];
       for (let i = 5; i >= 0; i--) {
         const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
       }
 
       const recentUsersRaw = await db.collection("users").find().sort({ createdAt: -1 }).limit(5).toArray();
-      const recentUsers = recentUsersRaw.map((u: any) => ({ id: String(u._id), firstName: u.firstName, lastName: u.lastName, email: u.email, isActive: u.isActive, createdAt: u.createdAt }));
+      const recentUsers = recentUsersRaw.map((u: { _id?: unknown; firstName?: string; lastName?: string; email?: string; isActive?: boolean; createdAt?: Date }) => ({ id: String((u as { _id?: unknown })._id), firstName: u.firstName, lastName: u.lastName, email: u.email, isActive: u.isActive, createdAt: u.createdAt }));
 
       const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       const newUsersThisMonth = await db.collection("users").countDocuments({ createdAt: { $gte: firstOfMonth } });
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
     const totalDeposits = Number(totalDepositsRow._sum.amount || 0);
 
     const now = new Date();
-    const monthlyStats: any[] = [];
+    const monthlyStats: { month: string; volume: number }[] = [];
     for (let i = 5; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
@@ -101,9 +101,9 @@ export async function GET(req: NextRequest) {
     const result = { totalUsers, totalAccounts, totalTransactions, totalDeposits, pendingLoans, pendingKYC, monthlyStats, recentUsers, newUsersThisMonth };
     setCachedStats(result);
     return NextResponse.json(result);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/admin/stats error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 

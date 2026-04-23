@@ -15,18 +15,26 @@ export default function BeneficiariesPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState({ beneficiaryName: "", bankName: "", accountNumber: "", routingNumber: "", nickname: "", email: "" });
 
+  async function load() {
+    const res = await fetch("/api/beneficiaries");
+    const data = await res.json();
+    setBeneficiaries(Array.isArray(data) ? data : []);
+    setIsLoading(false);
+  }
+
   useEffect(() => { load(); }, []);
+
   useEffect(() => {
     const q = search.toLowerCase();
     setFiltered(beneficiaries.filter(b => b.beneficiaryName.toLowerCase().includes(q) || b.bankName?.toLowerCase().includes(q) || b.accountNumber?.includes(q)));
   }, [search, beneficiaries]);
 
-  const load = async () => {
+  async function load() {
     const res = await fetch("/api/beneficiaries");
     const data = await res.json();
     setBeneficiaries(Array.isArray(data) ? data : []);
     setIsLoading(false);
-  };
+  }
 
   const addBeneficiary = async () => {
     if (!form.beneficiaryName || !form.accountNumber) { toast.error("Name and account number are required"); return; }

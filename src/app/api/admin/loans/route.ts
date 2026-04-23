@@ -5,6 +5,30 @@ import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
+interface MongoLoan {
+  _id?: unknown;
+  id?: string;
+  userId?: string;
+  disbursementAccountId?: string;
+  loanType?: string;
+  totalAmount?: number;
+  termMonths?: number;
+  [key: string]: unknown;
+}
+
+interface MongoUserMini {
+  _id?: unknown;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+}
+
+interface MongoAccountMini {
+  _id?: unknown;
+  accountName?: string;
+  accountNumber?: string;
+}
+
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -20,26 +44,26 @@ export async function GET(req: NextRequest) {
   try {
     if (process.env.DATABASE_URL?.startsWith("mongodb")) {
       const db = await getDb();
-      const filter: any = { status };
+      const filter: Record<string, unknown> = { status };
       const cursor = db.collection("loans").find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit);
-      const loans = await cursor.toArray();
+      const loans = await cursor.toArray() as MongoLoan[];
 
       // populate user and disbursementAccount minimal fields
-      const userIds = Array.from(new Set(loans.map((l: any) => l.userId)));
-      const convertedUserIds = userIds.map((id: any) => {
-        try { return new ObjectId(id); } catch { return id; }
-      });
-      const users = await db.collection("users").find({ _id: { $in: convertedUserIds } }).toArray().catch(() => []);
-      const usersMap = new Map(users.map((u: any) => [String(u._id), { id: String(u._id), firstName: u.firstName, lastName: u.lastName, email: u.email }]));
+      const userIds = Array.from(new Set(loans.map((l: MongoLoan) => l.userId)));
+      const convertedUserIds = userIds.map((id) => {
+        try { return new ObjectId(String(id)); } catch { return undefined; }
+      }).filter((v): v is ObjectId => v !== undefined);
+      const users = convertedUserIds.length ? await db.collection("users").find({ _id: { $in: convertedUserIds } }).toArray().catch(() => [] as MongoUserMini[]) : [] as MongoUserMini[];
+      const usersMap = new Map(users.map((u: MongoUserMini) => [String(u._id), { id: String(u._id), firstName: u.firstName, lastName: u.lastName, email: u.email }]));
 
-      const accountIds = Array.from(new Set(loans.map((l: any) => l.disbursementAccountId).filter(Boolean)));
-      const convertedAccountIds = accountIds.map((id: any) => {
-        try { return new ObjectId(id); } catch { return id; }
-      });
-      const accounts = await db.collection("accounts").find({ _id: { $in: convertedAccountIds } }).toArray().catch(() => []);
-      const accountsMap = new Map(accounts.map((a: any) => [String(a._id), { accountName: a.accountName, accountNumber: a.accountNumber }]));
+      const accountIds = Array.from(new Set(loans.map((l: MongoLoan) => l.disbursementAccountId).filter(Boolean)));
+      const convertedAccountIds = accountIds.map((id) => {
+        try { return new ObjectId(String(id)); } catch { return undefined; }
+      }).filter((v): v is ObjectId => v !== undefined);
+      const accounts = convertedAccountIds.length ? await db.collection("accounts").find({ _id: { $in: convertedAccountIds } }).toArray().catch(() => [] as MongoAccountMini[]) : [] as MongoAccountMini[];
+      const accountsMap = new Map(accounts.map((a: MongoAccountMini) => [String((a as { _id?: unknown })._id), { accountName: a.accountName, accountNumber: a.accountNumber }]));
 
-      const mapped = loans.map((l: any) => ({
+      const mapped = loans.map((l: MongoLoan) => ({
         ...l,
         id: String(l._id),
         user: usersMap.get(String(l.userId)) || null,
@@ -50,8 +74,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loans: mapped, total });
     }
 
+    const wherePrisma = { status: status } as unknown as import('@prisma/client').Prisma.LoanWhereInput;
     const loans = await prisma.loan.findMany({
-      where: { status: status as any },
+      where: wherePrisma,
       include: {
         user: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
@@ -60,12 +85,12 @@ export async function GET(req: NextRequest) {
       take: limit,
     });
 
-    const total = await prisma.loan.count({ where: { status: status as any } });
+    const total = await prisma.loan.count({ where: wherePrisma });
 
     return NextResponse.json({ loans, total });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/admin/loans error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -81,9 +106,10 @@ export async function PATCH(req: NextRequest) {
   try {
     if (process.env.DATABASE_URL?.startsWith("mongodb")) {
       const db = await getDb();
-      let loanFilterId: any = loanId;
-      try { loanFilterId = new ObjectId(loanId); } catch { loanFilterId = loanId; }
-      const loan = await db.collection("loans").findOne({ _id: loanFilterId });
+      // Build filter for loan id using ObjectId when possible
+      let loanFilter: Record<string, unknown> = { _id: String(loanId) };
+      try { loanFilter = { _id: new ObjectId(String(loanId)) }; } catch { loanFilter = { _id: String(loanId) }; }
+      const loan = await db.collection("loans").findOne(loanFilter as unknown as import('mongodb').Filter<import('mongodb').Document>);
       if (!loan) return NextResponse.json({ error: "Loan not found" }, { status: 404 });
 
       if (action === "approve") {
@@ -91,12 +117,12 @@ export async function PATCH(req: NextRequest) {
         const endDate = new Date();
         endDate.setMonth(endDate.getMonth() + loan.termMonths);
 
-        let accountId: any = null;
+        let accountId: unknown = null;
         if (loan.disbursementAccountId) {
           try { accountId = new ObjectId(loan.disbursementAccountId); } catch { accountId = loan.disbursementAccountId; }
         }
 
-        const ops: any[] = [];
+        const ops: unknown[] = [];
         ops.push({ updateOne: { filter: { _id: new ObjectId(loanId) }, update: { $set: { status: "ACTIVE", startDate, endDate, remainingBalance: loan.totalAmount } } } });
 
         if (accountId) {
@@ -114,11 +140,11 @@ export async function PATCH(req: NextRequest) {
           await db.collection("transactions").insertOne({ toAccountId: accountId, type: "DEPOSIT", amount: loan.totalAmount, description: `${loan.loanType} Loan Disbursement`, status: "COMPLETED", reference: `LOAN-${String(loanId).slice(0,8).toUpperCase()}`, createdAt: new Date() });
         }
         await db.collection("notifications").insertOne({ userId: loan.userId, title: "Loan Approved! 🎉", message: `Your ${loan.loanType.toLowerCase()} loan of $${(loan.totalAmount || 0).toLocaleString()} has been approved and disbursed to your account.`, type: "LOAN", createdAt: new Date(), read: false });
-        try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+        try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
       } else if (action === "reject") {
         await db.collection("loans").updateOne({ _id: new ObjectId(loanId) }, { $set: { status: "REJECTED" } });
         await db.collection("notifications").insertOne({ userId: loan.userId, title: "Loan Application Update", message: `Your ${loan.loanType.toLowerCase()} loan application of $${(loan.totalAmount || 0).toLocaleString()} was not approved at this time. Please contact support for more details.`, type: "LOAN", createdAt: new Date(), read: false });
-        try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+        try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
       }
 
       return NextResponse.json({ message: "Loan updated successfully" });
@@ -146,7 +172,7 @@ export async function PATCH(req: NextRequest) {
           },
         }),
       ]);
-      try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+      try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
     } else if (action === "reject") {
       await prisma.$transaction([
         prisma.loan.update({ where: { id: loanId }, data: { status: "REJECTED" } }),
@@ -159,12 +185,12 @@ export async function PATCH(req: NextRequest) {
           },
         }),
       ]);
-      try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+      try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
     }
 
     return NextResponse.json({ message: "Loan updated successfully" });
-  } catch (err: any) {
+    } catch (err: unknown) {
     console.error("PATCH /api/admin/loans error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }

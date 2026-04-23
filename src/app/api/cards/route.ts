@@ -8,6 +8,21 @@ import {
 } from "@/lib/utils";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
+import type { Prisma } from '@prisma/client';
+
+interface MongoCard {
+  _id?: unknown;
+  id?: string;
+  accountId?: string;
+  lastFourDigits?: string;
+  [key: string]: unknown;
+}
+
+interface MongoAccountMini {
+  _id?: unknown;
+  accountName?: string;
+  accountType?: string;
+}
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -22,19 +37,19 @@ export async function GET(req: NextRequest) {
         .toArray();
 
       // simple account populate
-      const accountIds = Array.from(new Set(cards.map((c: any) => c.accountId).filter(Boolean)));
-      const accountsMap: any = {};
+      const accountIds = Array.from(new Set(cards.map((c: MongoCard) => c.accountId).filter(Boolean)));
+      const accountsMap: Record<string, MongoAccountMini> = {};
       if (accountIds.length) {
-        const converted = accountIds.map((id: any) => {
-          try { return new ObjectId(id); } catch { return id; }
-        });
-        const accs = await db.collection("accounts").find({ _id: { $in: converted } }).toArray();
-        for (const a of accs) accountsMap[String(a._id)] = { id: String(a._id), accountName: a.accountName, accountType: a.accountType };
+        const converted = accountIds.map((id) => {
+          try { return new ObjectId(String(id)); } catch { return undefined; }
+        }).filter((v): v is ObjectId => v !== undefined);
+        const accs = converted.length ? await db.collection("accounts").find({ _id: { $in: converted } }).toArray() : [];
+        for (const a of accs) accountsMap[String((a as { _id?: unknown })._id)] = { accountName: a.accountName, accountType: a.accountType } as MongoAccountMini;
       }
 
-      const maskedCards = cards.map((card: any) => ({
+      const maskedCards = cards.map((card: MongoCard) => ({
         ...card,
-        id: card._id ? String(card._id) : card.id,
+        id: (card as { _id?: unknown })._id ? String((card as { _id?: unknown })._id) : card.id,
         account: card.accountId ? accountsMap[String(card.accountId)] || null : null,
         lastFourDigits: card.lastFourDigits,
         maskedNumber: `**** **** **** ${card.lastFourDigits}`,
@@ -59,9 +74,9 @@ export async function GET(req: NextRequest) {
     }));
 
     return NextResponse.json(maskedCards);
-  } catch (err) {
+  } catch (err: unknown) {
     console.error('Cards GET error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -98,19 +113,19 @@ export async function POST(req: NextRequest) {
   const expiryYear = now.getFullYear() + 4;
   const expiryMonth = now.getMonth() + 1;
 
-  const card = await prisma.card.create({
+      const card = await prisma.card.create({
     data: {
       userId: session.user.id,
       accountId,
       cardNumber,
-      cardType: cardType as any,
+      cardType: cardType as unknown as Prisma.CardUncheckedCreateInput['cardType'],
       cardName,
       expiryMonth,
       expiryYear,
       cvv,
       lastFourDigits: cardNumber.slice(-4),
       isVirtual: isVirtual ?? false,
-    },
+    } as Prisma.CardUncheckedCreateInput,
   });
 
   await prisma.notification.create({

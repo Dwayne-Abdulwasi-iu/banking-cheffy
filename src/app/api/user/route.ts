@@ -73,9 +73,9 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
     return NextResponse.json(user);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/user error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -149,9 +149,9 @@ export async function PATCH(req: NextRequest) {
       });
 
       return NextResponse.json({ message: "Password changed successfully" });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("PATCH /api/user change-password error:", err);
-      return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+      return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
     }
   }
 
@@ -196,8 +196,8 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ message: "Profile updated successfully", user: updated });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("PATCH /api/user profile update error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }

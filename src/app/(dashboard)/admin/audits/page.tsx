@@ -11,8 +11,6 @@ export default function AdminAuditsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { load(); }, [q, page]);
-
   async function load() {
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), q, limit: "20" });
@@ -23,6 +21,8 @@ export default function AdminAuditsPage() {
     setTotal(data.total || 0);
     setLoading(false);
   }
+
+  useEffect(() => { load(); }, [q, page]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

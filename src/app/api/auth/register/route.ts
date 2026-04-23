@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       validated.data;
 
     // If DATABASE_URL points to MongoDB, use Mongo for registration (avoids Prisma DB connection error)
-    let user: any = null;
+    let user: { id: string; email: string; firstName?: string; lastName?: string } | null = null;
     if (process.env.DATABASE_URL?.startsWith("mongodb")) {
       const db = await getDb();
 
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      await sendVerificationEmail(user.email, user.firstName, token);
+      await sendVerificationEmail(user.email, user.firstName ?? "", token);
     } catch (emailError) {
       console.error("Failed to send verification email:", emailError);
     }

@@ -5,7 +5,7 @@ import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 
 interface MongoAccount {
-  _id?: any;
+  _id?: unknown;
   id?: string;
   userId?: string;
   accountNumber?: string;
@@ -13,6 +13,8 @@ interface MongoAccount {
   accountName?: string;
   balance?: number;
   availableBalance?: number;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
 }
 import { generateAccountNumber } from "@/lib/utils";
 
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `You can have a maximum of 3 ${accountType.toLowerCase()} accounts` }, { status: 400 });
       }
 
-      const accountData: Partial<MongoAccount> & { creditLimit?: number | null; interestRate?: number } = {
+      const accountData: Omit<Partial<MongoAccount>, '_id'> & { creditLimit?: number | null; interestRate?: number } = {
         userId: session.user.id,
         accountNumber,
         accountType,

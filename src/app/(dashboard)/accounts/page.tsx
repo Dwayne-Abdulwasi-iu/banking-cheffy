@@ -26,16 +26,16 @@ export default function AccountsPage() {
   const [accountName, setAccountName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
-  useEffect(() => {
-    fetchAccounts();
-  }, []);
-
-  const fetchAccounts = async () => {
+  async function fetchAccounts() {
     const res = await fetch("/api/accounts");
     const data = await res.json();
     setAccounts(Array.isArray(data) ? data : []);
     setIsLoading(false);
-  };
+  }
+
+  useEffect(() => {
+    fetchAccounts();
+  }, []);
 
   const createAccount = async () => {
     if (!selectedType || !accountName) {

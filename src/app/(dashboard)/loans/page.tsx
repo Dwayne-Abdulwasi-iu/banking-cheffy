@@ -151,7 +151,7 @@ export default function LoansPage() {
                   {loan.status === "PENDING" && (
                     <div className="flex items-center gap-2 p-3 bg-yellow-50 rounded-lg text-yellow-700 text-sm">
                       <Clock className="h-4 w-4" />
-                      <span>Application under review — we'll notify you within 24 hours</span>
+                      <span>Application under review — we&apos;ll notify you within 24 hours</span>
                     </div>
                   )}
                 </div>

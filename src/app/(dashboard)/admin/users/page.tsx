@@ -25,14 +25,14 @@ export default function AdminUsersPage() {
 
   useEffect(() => { load(); }, [search, page]);
 
-  const load = async () => {
+  async function load() {
     const params = new URLSearchParams({ page: String(page), ...(search && { search }) });
     const res = await fetch(`/api/admin/users?${params}`);
     const data = await res.json();
     setUsers(data.users || []);
     setTotal(data.total || 0);
     setIsLoading(false);
-  };
+  }
 
   const action = async (userId: string, act: string) => {
     if (act === "adjust-balance") {

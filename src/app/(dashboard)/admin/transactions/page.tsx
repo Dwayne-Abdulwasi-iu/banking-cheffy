@@ -12,16 +12,16 @@ export default function AdminTransactionsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
 
-  useEffect(() => { load(); }, [page]);
-
-  const load = async () => {
+  async function load() {
     setIsLoading(true);
     const res = await fetch(`/api/admin/transactions?page=${page}`);
     const data = await res.json();
     setTransactions(data.transactions || []);
     setTotal(data.total || 0);
     setIsLoading(false);
-  };
+  }
+
+  useEffect(() => { load(); }, [page]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

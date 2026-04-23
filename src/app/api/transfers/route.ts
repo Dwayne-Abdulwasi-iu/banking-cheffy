@@ -162,13 +162,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+    try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
-    return NextResponse.json(
-      { message: "Transfer completed successfully", transaction: result.transaction },
-      { status: 200 }
-    );
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Transfer failed" }, { status: 400 });
+    return NextResponse.json({ message: "Transfer completed successfully", transaction: result.transaction }, { status: 200 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error as Error)?.message || "Transfer failed" }, { status: 400 });
   }
 }

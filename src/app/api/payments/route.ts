@@ -8,7 +8,7 @@ import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
 interface MongoAccount {
-  _id?: any;
+  _id?: unknown;
   id?: string;
   availableBalance?: number | string;
   balance?: number | string;
@@ -16,7 +16,7 @@ interface MongoAccount {
 }
 
 interface MongoTransaction {
-  _id?: any;
+  _id?: unknown;
   id?: string;
 }
 
@@ -42,10 +42,11 @@ export async function POST(req: NextRequest) {
       const bpColl = db.collection("billPayments");
       const notifColl = db.collection("notifications");
 
-      let maybeId: any = accountId;
-      try { maybeId = new ObjectId(accountId); } catch { maybeId = accountId; }
-
-      const acc = await accountsColl.findOne({ _id: maybeId, userId: session.user.id, status: "ACTIVE" });
+      let maybeId: string | ObjectId = accountId;
+      try { maybeId = new ObjectId(String(accountId)); } catch { maybeId = accountId; }
+      const accFilter: Record<string, unknown> = { userId: session.user.id, status: "ACTIVE" };
+      accFilter._id = maybeId;
+      const acc = await accountsColl.findOne(accFilter as unknown as import('mongodb').Filter<import('mongodb').Document>);
       if (!acc) throw new Error("Account not found or inactive");
 
       const balance = parseFloat(acc.availableBalance || acc.balance || 0);
@@ -54,9 +55,9 @@ export async function POST(req: NextRequest) {
       const reference = generateReference();
       const newBalance = balance - payAmount;
 
-      await accountsColl.updateOne({ _id: maybeId }, { $set: { balance: newBalance, availableBalance: newBalance, updatedAt: new Date() } });
+      await accountsColl.updateOne(accFilter as unknown as import('mongodb').Filter<import('mongodb').Document>, { $set: { balance: newBalance, availableBalance: newBalance, updatedAt: new Date() } });
 
-      const txDoc: any = {
+      const txDoc = {
         fromAccountId: accountId,
         type: "BILL_PAYMENT",
         status: "COMPLETED",
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
       const txRes = await txColl.insertOne(txDoc);
       await bpColl.insertOne({ transactionId: String(txRes.insertedId), billerName, billerCode, accountRef, category, createdAt: new Date() });
       await notifColl.insertOne({ userId: session.user.id, type: "TRANSACTION", title: "Bill Payment Successful", message: `${formatCurrency(payAmount)} paid to ${billerName}. Ref: ${reference}`, link: `/transactions/${String(txRes.insertedId)}`, createdAt: new Date(), isRead: false });
-      try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+      try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
       return NextResponse.json({ message: "Bill payment successful", transaction: { ...txDoc, id: String(txRes.insertedId), _id: txRes.insertedId } }, { status: 200 });
     }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+      try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
       await tx.billPayment.create({
         data: {
@@ -138,8 +139,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ message: "Bill payment successful", transaction: result }, { status: 200 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Payment failed" }, { status: 400 });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error as Error)?.message || "Payment failed" }, { status: 400 });
   }
 }
 
@@ -153,9 +154,9 @@ export async function GET(req: NextRequest) {
       const accountIds = userAccounts.map((a: MongoAccount) => String(a._id));
       const txs = await db.collection("transactions").find({ fromAccountId: { $in: accountIds }, type: "BILL_PAYMENT" }).sort({ createdAt: -1 }).limit(50).toArray();
       const payments = await db.collection("billPayments").find({ transactionId: { $in: txs.map((t: MongoTransaction) => String(t._id)) } }).toArray();
-      const paymentsByTx: Record<string, any> = {};
-      for (const p of payments) paymentsByTx[String(p.transactionId)] = p;
-      const shaped = txs.map((t: MongoTransaction) => ({ ...t, id: t._id ? String(t._id) : t.id, billPayment: paymentsByTx[String(t._id)] || paymentsByTx[String(t.id)] || null }));
+      const paymentsByTx: Record<string, unknown> = {};
+      for (const p of payments) paymentsByTx[String((p as { transactionId?: unknown }).transactionId)] = p;
+      const shaped = txs.map((t: MongoTransaction) => ({ ...t, id: t._id ? String(t._id) : t.id, billPayment: (paymentsByTx[String((t as { _id?: unknown })._id)] || paymentsByTx[String(t.id)]) || null }));
       return NextResponse.json(shaped);
     }
 

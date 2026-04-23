@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
       const db = await getDb();
       const items = await db.collection("beneficiaries").find({ userId: session.user.id, isActive: true }).sort({ createdAt: -1 }).toArray();
-      const mapped = items.map((b: any) => ({ ...b, id: b._id ? String(b._id) : b.id }));
+      const mapped = items.map((b: { _id?: unknown; id?: string } & Record<string, unknown>) => ({ ...b, id: (b as { _id?: unknown })._id ? String((b as { _id?: unknown })._id) : b.id }));
       return NextResponse.json(mapped);
     }
 

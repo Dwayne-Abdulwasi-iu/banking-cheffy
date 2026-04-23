@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import Link from "next/link";
 import { ArrowRightLeft, Info, CheckCircle, Users } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,7 @@ function TransferContent() {
       </div>
       <div className="flex gap-3">
         <button onClick={() => { setStep("form"); setSuccessTx(null); }} className="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium">New Transfer</button>
-        <a href="/transactions" className="flex-1 py-3 bg-blue-700 text-white rounded-xl text-sm font-semibold text-center">View History</a>
+        <Link href="/transactions" className="flex-1 py-3 bg-blue-700 text-white rounded-xl text-sm font-semibold text-center">View History</Link>
       </div>
     </div>
   );

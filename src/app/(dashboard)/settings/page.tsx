@@ -288,7 +288,7 @@ export default function SettingsPage() {
               <FileText className="h-8 w-8 text-yellow-500 flex-shrink-0" />
               <div>
                 <p className="font-semibold">Verification Pending</p>
-                <p className="text-sm mt-0.5">We're reviewing your documents — usually takes 24-48 hours</p>
+                <p className="text-sm mt-0.5">We&apos;re reviewing your documents — usually takes 24-48 hours</p>
               </div>
             </div>
           ) : (

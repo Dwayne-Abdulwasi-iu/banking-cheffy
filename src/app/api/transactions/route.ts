@@ -7,7 +7,7 @@ import { ObjectId } from "mongodb";
 
 // Minimal Mongo document shapes used here
 interface MongoTransaction {
-  _id?: any;
+  _id?: unknown;
   id?: string;
   fromAccountId?: string;
   toAccountId?: string;
@@ -16,7 +16,7 @@ interface MongoTransaction {
 }
 
 interface MongoAccount {
-  _id?: any;
+  _id?: unknown;
   id?: string;
   accountName?: string;
   accountNumber?: string;
@@ -44,32 +44,29 @@ export async function GET(req: NextRequest) {
       const userAccounts = await db.collection("accounts").find({ userId: session.user.id }).project({ _id: 1 }).toArray();
       const accountIds = userAccounts.map((a: MongoAccount) => a._id ? String(a._id) : a.id).filter(Boolean);
 
-      const filter: any = { $or: [ { fromAccountId: { $in: accountIds } }, { toAccountId: { $in: accountIds } } ] };
-      if (accountId && accountIds.includes(accountId)) filter.$or = [ { fromAccountId: accountId }, { toAccountId: accountId } ];
-      if (type) filter.type = type;
-      if (status) filter.status = status;
-      if (search) filter.$text = { $search: search };
+      const filter: Record<string, unknown> = { $or: [ { fromAccountId: { $in: accountIds } }, { toAccountId: { $in: accountIds } } ] };
+      if (accountId && accountIds.includes(accountId)) (filter as Record<string, unknown>).$or = [ { fromAccountId: accountId }, { toAccountId: accountId } ];
+      if (type) (filter as Record<string, unknown>).type = type;
+      if (status) (filter as Record<string, unknown>).status = status;
+      if (search) (filter as Record<string, unknown>).$text = { $search: search };
       if (startDate || endDate) {
-        filter.createdAt = {};
-        if (startDate) filter.createdAt.$gte = new Date(startDate);
-        if (endDate) filter.createdAt.$lte = new Date(new Date(endDate).setHours(23,59,59));
+        const createdFilter: Record<string, unknown> = {};
+        if (startDate) createdFilter.$gte = new Date(startDate);
+        if (endDate) createdFilter.$lte = new Date(new Date(endDate).setHours(23,59,59));
+        (filter as Record<string, unknown>).createdAt = createdFilter;
       }
 
       const total = await db.collection("transactions").countDocuments(filter);
       const transactions = await db.collection("transactions").find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray();
 
       // Simple populate for fromAccount/toAccount
-      const accountsMap: any = {};
+      const accountsMap: Record<string, MongoAccount> = {};
       const neededAccountIds = Array.from(new Set(transactions.flatMap((t: MongoTransaction) => [t.fromAccountId, t.toAccountId].filter(Boolean))));
       if (neededAccountIds.length) {
         const converted = neededAccountIds.map((id) => {
-          try {
-            return new ObjectId(id);
-          } catch {
-            return id;
-          }
-        });
-        const accs = await db.collection("accounts").find({ _id: { $in: converted } }).toArray();
+          try { return new ObjectId(String(id)); } catch { return undefined; }
+        }).filter((v): v is ObjectId => v !== undefined);
+        const accs = converted.length ? await db.collection("accounts").find({ _id: { $in: converted } }).toArray() : [];
         for (const a of accs) accountsMap[String(a._id)] = { ...a, id: String(a._id) } as MongoAccount;
       }
 
@@ -89,21 +86,22 @@ export async function GET(req: NextRequest) {
     const userAccounts = await prisma.account.findMany({ where: { userId: session.user.id }, select: { id: true } });
     const accountIds = userAccounts.map((a) => a.id);
 
-    const where: any = {
+    const whereBase: import('@prisma/client').Prisma.TransactionWhereInput = {
       OR: [
         { fromAccountId: { in: accountIds } },
         { toAccountId: { in: accountIds } },
       ],
     };
+    const where = whereBase;
 
     if (accountId && accountIds.includes(accountId)) {
       where.OR = [{ fromAccountId: accountId }, { toAccountId: accountId }];
     }
 
-    if (type) where.type = type;
-    if (status) where.status = status;
+    if (type) where.type = type as unknown as import('@prisma/client').TransactionType;
+    if (status) where.status = status as unknown as import('@prisma/client').TransactionStatus;
     if (search) {
-      where.AND = [
+      (where as import('@prisma/client').Prisma.TransactionWhereInput).AND = [
         {
           OR: [
             { description: { contains: search, mode: "insensitive" } },
@@ -115,9 +113,10 @@ export async function GET(req: NextRequest) {
       ];
     }
     if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
-      if (endDate) where.createdAt.lte = new Date(new Date(endDate).setHours(23, 59, 59));
+      const createdObj: Record<string, unknown> = {};
+      if (startDate) createdObj.gte = new Date(startDate);
+      if (endDate) createdObj.lte = new Date(new Date(endDate).setHours(23, 59, 59));
+      (where as import('@prisma/client').Prisma.TransactionWhereInput).createdAt = createdObj as unknown as import('@prisma/client').Prisma.TransactionWhereInput['createdAt'];
     }
 
     const [transactions, total] = await Promise.all([

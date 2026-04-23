@@ -12,15 +12,15 @@ export default function AdminLoansPage() {
   const [filter, setFilter] = useState("PENDING");
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => { load(); }, [filter]);
-
-  const load = async () => {
+  async function load() {
     setIsLoading(true);
     const res = await fetch(`/api/admin/loans?status=${filter}`);
     const data = await res.json();
     setLoans(data.loans || []);
     setIsLoading(false);
-  };
+  }
+
+  useEffect(() => { load(); }, [filter]);
 
   const updateLoan = async (loanId: string, action: "approve" | "reject") => {
     const res = await fetch("/api/admin/loans", {

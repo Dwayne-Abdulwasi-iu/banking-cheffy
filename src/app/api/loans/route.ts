@@ -6,13 +6,20 @@ import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
 interface MongoLoan {
-  _id?: any;
+  _id?: unknown;
   id?: string;
   userId?: string;
   loanType?: string;
   status?: string;
   principalAmount?: number;
   createdAt?: Date;
+  interestRate?: number;
+  termMonths?: number;
+  monthlyPayment?: number;
+  totalAmount?: number;
+  remainingBalance?: number;
+  purpose?: string;
+  updatedAt?: Date;
 }
 import { loanApplicationSchema } from "@/lib/validations";
 import { calculateMonthlyPayment, formatCurrency } from "@/lib/utils";
@@ -51,9 +58,9 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(loans);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/loans error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -97,7 +104,7 @@ export async function POST(req: NextRequest) {
     if (process.env.DATABASE_URL?.startsWith("mongodb")) {
       const db = await getDb();
       const now = new Date();
-      const loanDoc: MongoLoan = {
+      const loanDoc: Omit<MongoLoan, '_id'> = {
         userId: session.user.id,
         loanType,
         status: "PENDING",
@@ -113,28 +120,27 @@ export async function POST(req: NextRequest) {
       };
 
       const res = await db.collection("loans").insertOne(loanDoc);
-      loanDoc._id = res.insertedId;
-      loanDoc.id = String(res.insertedId);
+      const createdLoan = { ...loanDoc, _id: res.insertedId, id: String(res.insertedId) };
 
       await db.collection("notifications").insertOne({
         userId: session.user.id,
         type: "LOAN",
         title: "Loan Application Submitted",
         message: `Your ${String(loanType).toLowerCase()} loan application for ${formatCurrency(principal)} has been submitted and is under review.`,
-        link: `/loans/${loanDoc.id}`,
+        link: `/loans/${createdLoan.id}`,
         createdAt: now,
         read: false,
       });
 
-      try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+      try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
-      return NextResponse.json({ message: "Loan application submitted", loan: loanDoc }, { status: 201 });
+      return NextResponse.json({ message: "Loan application submitted", loan: createdLoan }, { status: 201 });
     }
 
     const loan = await prisma.loan.create({
       data: {
         userId: session.user.id,
-        loanType: loanType as any,
+        loanType: loanType as unknown as import('@prisma/client').Prisma.LoanUncheckedCreateInput['loanType'],
         status: "PENDING",
         principalAmount: principal,
         interestRate,
@@ -143,7 +149,7 @@ export async function POST(req: NextRequest) {
         totalAmount,
         remainingBalance: totalAmount,
         purpose,
-      },
+      } as import('@prisma/client').Prisma.LoanUncheckedCreateInput,
     });
 
     await prisma.notification.create({
@@ -156,11 +162,11 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    try { (globalThis as any).__adminStatsCache = null; } catch (e) {}
+    try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
     return NextResponse.json({ message: "Loan application submitted", loan }, { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("POST /api/loans error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }

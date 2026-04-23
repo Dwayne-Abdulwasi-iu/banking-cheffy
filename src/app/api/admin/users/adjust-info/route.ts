@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
     if (!acct) return NextResponse.json({ error: "Account not found" }, { status: 404 });
     const recentTx = await prisma.transaction.findMany({ where: { OR: [{ fromAccountId: acct.id }, { toAccountId: acct.id }] }, orderBy: { createdAt: "desc" }, take: 10 });
     return NextResponse.json({ account: { id: acct.id, balance: acct.balance, availableBalance: acct.availableBalance }, recentTransactions: recentTx });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/admin/users/adjust-info error:", err);
-    return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: (err as Error)?.message || "Internal Server Error" }, { status: 500 });
   }
 }

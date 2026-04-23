@@ -29,13 +29,6 @@ export default function BeneficiariesPage() {
     setFiltered(beneficiaries.filter(b => b.beneficiaryName.toLowerCase().includes(q) || b.bankName?.toLowerCase().includes(q) || b.accountNumber?.includes(q)));
   }, [search, beneficiaries]);
 
-  async function load() {
-    const res = await fetch("/api/beneficiaries");
-    const data = await res.json();
-    setBeneficiaries(Array.isArray(data) ? data : []);
-    setIsLoading(false);
-  }
-
   const addBeneficiary = async () => {
     if (!form.beneficiaryName || !form.accountNumber) { toast.error("Name and account number are required"); return; }
     setIsSubmitting(true);

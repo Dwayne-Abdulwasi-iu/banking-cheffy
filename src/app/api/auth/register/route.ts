@@ -96,9 +96,7 @@ export async function POST(req: NextRequest) {
 
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      // annotate `tx` to avoid implicit `any` compile error
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      user = await prisma.$transaction(async (tx: any) => {
+      user = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
         const newUser = await tx.user.create({
           data: {
             email: email.toLowerCase(),

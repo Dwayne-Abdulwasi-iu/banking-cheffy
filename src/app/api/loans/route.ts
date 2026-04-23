@@ -4,6 +4,16 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
+
+interface MongoLoan {
+  _id?: any;
+  id?: string;
+  userId?: string;
+  loanType?: string;
+  status?: string;
+  principalAmount?: number;
+  createdAt?: Date;
+}
 import { loanApplicationSchema } from "@/lib/validations";
 import { calculateMonthlyPayment, formatCurrency } from "@/lib/utils";
 import { sendLoanStatusEmail } from "@/lib/email";
@@ -30,7 +40,7 @@ export async function GET(req: NextRequest) {
         .sort({ createdAt: -1 })
         .toArray();
 
-      const mapped = loans.map((l: any) => ({ ...l, id: String(l._id) }));
+      const mapped = loans.map((l: MongoLoan) => ({ ...l, id: String(l._id) }));
       return NextResponse.json(mapped);
     }
 
@@ -87,7 +97,7 @@ export async function POST(req: NextRequest) {
     if (process.env.DATABASE_URL?.startsWith("mongodb")) {
       const db = await getDb();
       const now = new Date();
-      const loanDoc = {
+      const loanDoc: MongoLoan = {
         userId: session.user.id,
         loanType,
         status: "PENDING",
@@ -100,7 +110,7 @@ export async function POST(req: NextRequest) {
         purpose,
         createdAt: now,
         updatedAt: now,
-      } as any;
+      };
 
       const res = await db.collection("loans").insertOne(loanDoc);
       loanDoc._id = res.insertedId;

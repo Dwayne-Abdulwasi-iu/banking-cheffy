@@ -3,6 +3,17 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
+
+interface MongoAccount {
+  _id?: any;
+  id?: string;
+  userId?: string;
+  accountNumber?: string;
+  accountType?: string;
+  accountName?: string;
+  balance?: number;
+  availableBalance?: number;
+}
 import { generateAccountNumber } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
@@ -12,7 +23,7 @@ export async function GET(req: NextRequest) {
     if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
       const db = await getDb();
       const accounts = await db.collection("accounts").find({ userId: session.user.id }).sort({ isPrimary: -1, createdAt: 1 }).toArray();
-      const mapped = accounts.map((a: any) => ({ ...a, id: a._id ? String(a._id) : a.id }));
+      const mapped = accounts.map((a: MongoAccount) => ({ ...a, id: a._id ? String(a._id) : a.id }));
       return NextResponse.json(mapped);
     }
 
@@ -54,7 +65,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `You can have a maximum of 3 ${accountType.toLowerCase()} accounts` }, { status: 400 });
       }
 
-      const accountData: any = {
+      const accountData: Partial<MongoAccount> & { creditLimit?: number | null; interestRate?: number } = {
         userId: session.user.id,
         accountNumber,
         accountType,

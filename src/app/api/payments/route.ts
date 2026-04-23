@@ -7,6 +7,19 @@ import { billPaymentSchema } from "@/lib/validations";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
+interface MongoAccount {
+  _id?: any;
+  id?: string;
+  availableBalance?: number | string;
+  balance?: number | string;
+  userId?: string;
+}
+
+interface MongoTransaction {
+  _id?: any;
+  id?: string;
+}
+
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -65,7 +78,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Bill payment successful", transaction: { ...txDoc, id: String(txRes.insertedId), _id: txRes.insertedId } }, { status: 200 });
     }
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
       const account = await tx.account.findFirst({
         where: { id: accountId, userId: session.user.id, status: "ACTIVE" },
       });
@@ -137,12 +150,12 @@ export async function GET(req: NextRequest) {
     if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
       const db = await getDb();
       const userAccounts = await db.collection("accounts").find({ userId: session.user.id }).project({ _id: 1 }).toArray();
-      const accountIds = userAccounts.map((a: any) => String(a._id));
+      const accountIds = userAccounts.map((a: MongoAccount) => String(a._id));
       const txs = await db.collection("transactions").find({ fromAccountId: { $in: accountIds }, type: "BILL_PAYMENT" }).sort({ createdAt: -1 }).limit(50).toArray();
-      const payments = await db.collection("billPayments").find({ transactionId: { $in: txs.map((t: any) => String(t._id)) } }).toArray();
-      const paymentsByTx: any = {};
+      const payments = await db.collection("billPayments").find({ transactionId: { $in: txs.map((t: MongoTransaction) => String(t._id)) } }).toArray();
+      const paymentsByTx: Record<string, any> = {};
       for (const p of payments) paymentsByTx[String(p.transactionId)] = p;
-      const shaped = txs.map((t: any) => ({ ...t, id: t._id ? String(t._id) : t.id, billPayment: paymentsByTx[String(t._id)] || paymentsByTx[String(t.id)] || null }));
+      const shaped = txs.map((t: MongoTransaction) => ({ ...t, id: t._id ? String(t._id) : t.id, billPayment: paymentsByTx[String(t._id)] || paymentsByTx[String(t.id)] || null }));
       return NextResponse.json(shaped);
     }
 

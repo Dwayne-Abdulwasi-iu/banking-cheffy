@@ -5,6 +5,23 @@ import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
+// Minimal Mongo document shapes used here
+interface MongoTransaction {
+  _id?: any;
+  id?: string;
+  fromAccountId?: string;
+  toAccountId?: string;
+  userId?: string;
+  createdAt?: string | Date;
+}
+
+interface MongoAccount {
+  _id?: any;
+  id?: string;
+  accountName?: string;
+  accountNumber?: string;
+}
+
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,7 +42,7 @@ export async function GET(req: NextRequest) {
     if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
       const db = await getDb();
       const userAccounts = await db.collection("accounts").find({ userId: session.user.id }).project({ _id: 1 }).toArray();
-      const accountIds = userAccounts.map((a: any) => a._id ? String(a._id) : a.id).filter(Boolean);
+      const accountIds = userAccounts.map((a: MongoAccount) => a._id ? String(a._id) : a.id).filter(Boolean);
 
       const filter: any = { $or: [ { fromAccountId: { $in: accountIds } }, { toAccountId: { $in: accountIds } } ] };
       if (accountId && accountIds.includes(accountId)) filter.$or = [ { fromAccountId: accountId }, { toAccountId: accountId } ];
@@ -43,7 +60,7 @@ export async function GET(req: NextRequest) {
 
       // Simple populate for fromAccount/toAccount
       const accountsMap: any = {};
-      const neededAccountIds = Array.from(new Set(transactions.flatMap((t: any) => [t.fromAccountId, t.toAccountId].filter(Boolean))));
+      const neededAccountIds = Array.from(new Set(transactions.flatMap((t: MongoTransaction) => [t.fromAccountId, t.toAccountId].filter(Boolean))));
       if (neededAccountIds.length) {
         const converted = neededAccountIds.map((id) => {
           try {
@@ -53,10 +70,10 @@ export async function GET(req: NextRequest) {
           }
         });
         const accs = await db.collection("accounts").find({ _id: { $in: converted } }).toArray();
-        for (const a of accs) accountsMap[String(a._id)] = { ...a, id: String(a._id) };
+        for (const a of accs) accountsMap[String(a._id)] = { ...a, id: String(a._id) } as MongoAccount;
       }
 
-      const shaped = transactions.map((t: any) => ({
+      const shaped = transactions.map((t: MongoTransaction) => ({
         ...t,
         id: t._id ? String(t._id) : t.id,
         fromAccountId: t.fromAccountId ? String(t.fromAccountId) : t.fromAccountId,

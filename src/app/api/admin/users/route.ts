@@ -74,14 +74,17 @@ export async function GET(req: NextRequest) {
       const total = await db.collection("users").countDocuments(filter);
 
       // Map accounts count for each user
-      const userIds = users.map(u => String(u._id));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const userIds = users.map((u: any) => String(u._id));
       const accounts = await db.collection("accounts").aggregate([
         { $match: { userId: { $in: userIds } } },
         { $group: { _id: "$userId", count: { $sum: 1 }, balance: { $sum: "$balance" } } }
       ]).toArray().catch(() => []);
-      const accMap = new Map(accounts.map(a => [a._id, a]));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const accMap = new Map(accounts.map((a: any) => [a._id, a]));
 
-      const mapped = users.map(u => ({ id: String(u._id), email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: { accounts: accMap.get(String(u._id))?.count || 0 }, totalBalance: accMap.get(String(u._id))?.balance || 0 }));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const mapped = users.map((u: any) => ({ id: String(u._id), email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: { accounts: accMap.get(String(u._id))?.count || 0 }, totalBalance: accMap.get(String(u._id))?.balance || 0 }));
 
       return NextResponse.json({ users: mapped, total });
     }
@@ -96,7 +99,8 @@ export async function GET(req: NextRequest) {
     const accounts = await prisma.account.groupBy({ by: ["userId"], _sum: { balance: true } }).catch(() => [] as any);
     const accMap = new Map(accounts.map((a: any) => [a.userId, a._sum.balance || 0]));
 
-    const mapped = users.map(u => ({ id: u.id, email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: u._count, totalBalance: accMap.get(u.id) || 0 }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const mapped = users.map((u: any) => ({ id: u.id, email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role, isActive: u.isActive, createdAt: u.createdAt, _count: u._count, totalBalance: accMap.get(u.id) || 0 }));
 
     return NextResponse.json({ users: mapped, total });
   } catch (err: any) {

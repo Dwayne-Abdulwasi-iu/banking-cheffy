@@ -1,0 +1,37 @@
+name: Seed Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: 'Optional environment label (for logging)'
+        required: false
+  push:
+    branches: [ main ]
+
+jobs:
+  seed:
+    # Run manually (workflow_dispatch) or on push when RUN_SEED_ON_DEPLOY secret is true
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && secrets.RUN_SEED_ON_DEPLOY == 'true')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run admin seed
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MONGODB_DB_NAME: ${{ secrets.MONGODB_DB_NAME }}
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          NODE_ENV: production
+        run: npm run seed:admin

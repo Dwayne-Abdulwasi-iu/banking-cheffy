@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useState, Suspense } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { ArrowRightLeft, Info, CheckCircle, Users } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+const schema = z.object({
+  fromAccountId: z.string().min(1, "Select source account"),
+  toAccountId: z.string().optional(),
+  externalAccountNumber: z.string().optional(),
+  externalBankName: z.string().optional(),
+  beneficiaryId: z.string().optional(),
+  amount: z.number().positive("Must be positive").max(10000, "Max $10,000 per transfer"),
+  description: z.string().min(1, "Add a description"),
+  pin: z.string().optional(),
+});
+
+type TransferInput = z.infer<typeof schema>;
+
+function TransferContent() {
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [beneficiaries, setBeneficiaries] = useState<any[]>([]);
+  const [transferType, setTransferType] = useState<"internal" | "external" | "beneficiary">("internal");
+  const [step, setStep] = useState<"form" | "confirm" | "success">("form");
+  const [successTx, setSuccessTx] = useState<any>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<TransferInput>({
+    resolver: zodResolver(schema),
+    defaultValues: { fromAccountId: "", amount: undefined as any, description: "" },
+  });
+
+  const watched = watch();
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/accounts").then(r => r.json()),
+      fetch("/api/beneficiaries").then(r => r.json()),
+    ]).then(([accs, bens]) => {
+      setAccounts(Array.isArray(accs) ? accs : []);
+      setBeneficiaries(Array.isArray(bens) ? bens : []);
+    });
+  }, []);
+
+  useEffect(() => {
+    const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+    const from = sp.get("from");
+    if (from) setValue("fromAccountId", from);
+  }, [setValue]);
+
+  const fromAccount = accounts.find(a => a.id === watched.fromAccountId);
+  const toAccount = accounts.find(a => a.id === watched.toAccountId);
+  const fee = transferType === "external" ? 2.50 : 0;
+
+  const onSubmit = async (data: TransferInput) => {
+    if (step === "form") { setStep("confirm"); return; }
+
+    setIsSubmitting(true);
+    const payload: any = { fromAccountId: data.fromAccountId, amount: data.amount, description: data.description };
+
+    if (transferType === "internal") payload.toAccountId = data.toAccountId;
+    else if (transferType === "beneficiary") payload.beneficiaryId = data.beneficiaryId;
+    else { payload.externalAccountNumber = data.externalAccountNumber; payload.externalBankName = data.externalBankName; }
+
+    const res = await fetch("/api/transfers", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
+    const result = await res.json();
+
+    if (!res.ok) { toast.error(result.error || "Transfer failed"); setStep("form"); }
+    else { setSuccessTx(result.transaction); setStep("success"); toast.success("Transfer completed!"); }
+    setIsSubmitting(false);
+  };
+
+  if (step === "success" && successTx) return (
+    <div className="max-w-md mx-auto text-center space-y-6 py-12">
+      <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
+        <CheckCircle className="h-10 w-10 text-green-600" />
+      </div>
+      <h1 className="text-2xl font-bold text-gray-900">Transfer Successful!</h1>
+      <p className="text-gray-500">Your transfer of <strong>{formatCurrency(watched.amount)}</strong> has been processed.</p>
+      <div className="bg-gray-50 rounded-xl p-4 text-sm text-left space-y-2">
+        <div className="flex justify-between"><span className="text-gray-500">Reference</span><span className="font-mono font-medium">{successTx.reference}</span></div>
+        <div className="flex justify-between"><span className="text-gray-500">Amount</span><span className="font-semibold">{formatCurrency(successTx.amount)}</span></div>
+        {fee > 0 && <div className="flex justify-between"><span className="text-gray-500">Fee</span><span>{formatCurrency(fee)}</span></div>}
+      </div>
+      <div className="flex gap-3">
+        <button onClick={() => { setStep("form"); setSuccessTx(null); }} className="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium">New Transfer</button>
+        <a href="/transactions" className="flex-1 py-3 bg-blue-700 text-white rounded-xl text-sm font-semibold text-center">View History</a>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="max-w-lg mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Send Money</h1>
+        <p className="text-gray-500 text-sm mt-1">Transfer funds instantly and securely</p>
+      </div>
+
+      {/* Transfer Type Tabs */}
+      <div className="flex bg-gray-100 rounded-xl p-1">
+        {([["internal", "Own Accounts"], ["beneficiary", "Beneficiary"], ["external", "New Recipient"]] as const).map(([val, label]) => (
+          <button key={val} onClick={() => { setTransferType(val); setStep("form"); }}
+            className={cn("flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all", transferType === val ? "bg-white shadow text-blue-700" : "text-gray-600")}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* From Account */}
+        <div className="bg-white border border-gray-100 rounded-2xl p-5 space-y-4">
+          <h3 className="font-semibold text-gray-900 text-sm">From</h3>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1.5">Source Account</label>
+            <select {...register("fromAccountId")} className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="">Select account</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.accountName} — {formatCurrency(a.availableBalance)}</option>)}
+            </select>
+            {errors.fromAccountId && <p className="text-red-500 text-xs mt-1">{errors.fromAccountId.message}</p>}
+          </div>
+        </div>
+
+        {/* To */}
+        <div className="bg-white border border-gray-100 rounded-2xl p-5 space-y-4">
+          <h3 className="font-semibold text-gray-900 text-sm">To</h3>
+
+          {transferType === "internal" && (
+            <div>
+              <label className="block text-xs text-gray-500 mb-1.5">Destination Account</label>
+              <select {...register("toAccountId")} className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="">Select account</option>
+                {accounts.filter(a => a.id !== watched.fromAccountId).map(a => (
+                  <option key={a.id} value={a.id}>{a.accountName} — {formatCurrency(a.availableBalance)}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {transferType === "beneficiary" && (
+            <div>
+              <label className="block text-xs text-gray-500 mb-1.5">Select Beneficiary</label>
+              {beneficiaries.length === 0 ? (
+                <div className="flex items-center gap-2 p-4 bg-yellow-50 rounded-xl text-yellow-700 text-sm">
+                  <Info className="h-4 w-4" />
+                  <span>No beneficiaries. <a href="/beneficiaries" className="font-semibold underline">Add one first.</a></span>
+                </div>
+              ) : (
+                <select {...register("beneficiaryId")} className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                  <option value="">Select beneficiary</option>
+                  {beneficiaries.map((b: any) => <option key={b.id} value={b.id}>{b.beneficiaryName} — {b.bankName}</option>)}
+                </select>
+              )}
+            </div>
+          )}
+
+          {transferType === "external" && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5">Account Number</label>
+                <input type="text" {...register("externalAccountNumber")} placeholder="Enter account number"
+                  className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5">Bank Name</label>
+                <input type="text" {...register("externalBankName")} placeholder="Enter bank name"
+                  className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div className="flex items-center gap-2 p-3 bg-blue-50 rounded-xl text-blue-700 text-xs">
+                <Info className="h-4 w-4 flex-shrink-0" />
+                <span>A fee of <strong>$2.50</strong> applies to external transfers. Daily limit: $10,000.</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Amount & Description */}
+        <div className="bg-white border border-gray-100 rounded-2xl p-5 space-y-4">
+          <h3 className="font-semibold text-gray-900 text-sm">Details</h3>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1.5">Amount (USD)</label>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-semibold">$</span>
+              <input type="number" step="0.01" min="0.01"
+                {...register("amount", { valueAsNumber: true })}
+                placeholder="0.00"
+                className="w-full pl-8 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-right text-2xl font-bold" />
+            </div>
+            {errors.amount && <p className="text-red-500 text-xs mt-1">{errors.amount.message}</p>}
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1.5">Description</label>
+            <input type="text" {...register("description")} placeholder="What's this for?"
+              className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description.message}</p>}
+          </div>
+        </div>
+
+        {/* Confirm Step */}
+        {step === "confirm" && (
+          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5">
+            <h3 className="font-semibold text-blue-900 mb-3">Confirm Transfer</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-blue-700">From</span><span className="font-medium">{fromAccount?.accountName}</span></div>
+              {toAccount && <div className="flex justify-between"><span className="text-blue-700">To</span><span className="font-medium">{toAccount?.accountName}</span></div>}
+              <div className="flex justify-between"><span className="text-blue-700">Amount</span><span className="font-bold text-lg">{formatCurrency(watched.amount || 0)}</span></div>
+              {fee > 0 && <div className="flex justify-between"><span className="text-blue-700">Fee</span><span>{formatCurrency(fee)}</span></div>}
+              {fee > 0 && <div className="flex justify-between border-t border-blue-200 pt-2"><span className="text-blue-700 font-semibold">Total</span><span className="font-bold">{formatCurrency((watched.amount || 0) + fee)}</span></div>}
+            </div>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          {step === "confirm" && (
+            <button type="button" onClick={() => setStep("form")} className="flex-1 py-3.5 border border-gray-300 rounded-xl font-medium text-gray-700">Edit</button>
+          )}
+          <button type="submit" disabled={isSubmitting}
+            className="flex-1 py-3.5 bg-blue-700 text-white rounded-xl font-semibold hover:bg-blue-800 disabled:opacity-60 flex items-center justify-center gap-2">
+            <ArrowRightLeft className="h-4 w-4" />
+            {step === "form" ? "Continue" : isSubmitting ? "Processing..." : "Confirm Transfer"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function TransfersPage() {
+  return <Suspense><TransferContent /></Suspense>;
+}

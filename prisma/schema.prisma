@@ -1,0 +1,414 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = []
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  CREDIT
+  INVESTMENT
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+  PENDING
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+  BILL_PAYMENT
+  LOAN_PAYMENT
+  FEE
+  INTEREST
+  REFUND
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum CardType {
+  DEBIT
+  CREDIT
+  VIRTUAL
+}
+
+enum CardStatus {
+  ACTIVE
+  FROZEN
+  BLOCKED
+  EXPIRED
+}
+
+enum LoanStatus {
+  PENDING
+  APPROVED
+  ACTIVE
+  PAID_OFF
+  DEFAULTED
+  REJECTED
+}
+
+enum LoanType {
+  PERSONAL
+  MORTGAGE
+  AUTO
+  STUDENT
+  BUSINESS
+}
+
+enum KYCStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  TRANSACTION
+  SECURITY
+  ACCOUNT
+  LOAN
+  CARD
+  SYSTEM
+  PROMOTION
+}
+
+enum ScheduleFrequency {
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  emailVerified     DateTime?
+  password          String
+  firstName         String
+  lastName          String
+  phone             String?
+  dateOfBirth       DateTime?
+  address           String?
+  city              String?
+  state             String?
+  zipCode           String?
+  country           String    @default("US")
+  profileImage      String?
+  role              Role      @default(USER)
+  isActive          Boolean   @default(true)
+  twoFactorEnabled  Boolean   @default(false)
+  twoFactorSecret   String?
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  lastLoginIp       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  accounts          Account[]
+  cards             Card[]
+  loans             Loan[]
+  beneficiaries     Beneficiary[]
+  notifications     Notification[]
+  scheduledPayments ScheduledPayment[]
+  kyc               KYC?
+  auditLogs         AuditLog[]
+  sessions          Session[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+}
+
+model VerificationToken {
+  id         String   @id @default(cuid())
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  type       String   @default("EMAIL")
+
+  @@unique([identifier, token])
+}
+
+model Account {
+  id               String        @id @default(cuid())
+  userId           String
+  accountNumber    String        @unique
+  routingNumber    String        @default("021000021")
+  accountType      AccountType
+  accountName      String
+  balance          Decimal       @default(0) @db.Decimal(15, 2)
+  availableBalance Decimal       @default(0) @db.Decimal(15, 2)
+  creditLimit      Decimal?      @db.Decimal(15, 2)
+  interestRate     Decimal       @default(0) @db.Decimal(5, 4)
+  currency         String        @default("USD")
+  status           AccountStatus @default(ACTIVE)
+  isPrimary        Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentTransactions     Transaction[]      @relation("FromAccount")
+  receivedTransactions Transaction[]      @relation("ToAccount")
+  cards                Card[]
+  scheduledPayments    ScheduledPayment[]
+  statements           Statement[]
+}
+
+model Transaction {
+  id             String            @id @default(cuid())
+  fromAccountId  String?
+  toAccountId    String?
+  type           TransactionType
+  status         TransactionStatus @default(PENDING)
+  amount         Decimal           @db.Decimal(15, 2)
+  fee            Decimal           @default(0) @db.Decimal(15, 2)
+  currency       String            @default("USD")
+  description    String?
+  reference      String            @unique
+  category       String?
+  merchantName   String?
+  merchantLogo   String?
+  location       String?
+  balanceAfter   Decimal?          @db.Decimal(15, 2)
+  metadata       Json?
+  reversedAt     DateTime?
+  reversedReason String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  fromAccount Account?     @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount   Account?     @relation("ToAccount", fields: [toAccountId], references: [id])
+  billPayment BillPayment?
+  loanPayment LoanPayment?
+}
+
+model Card {
+  id              String     @id @default(cuid())
+  userId          String
+  accountId       String
+  cardNumber      String     @unique
+  cardType        CardType
+  cardName        String
+  expiryMonth     Int
+  expiryYear      Int
+  cvv             String
+  billingAddress  String?
+  status          CardStatus @default(ACTIVE)
+  dailyLimit      Decimal    @default(5000) @db.Decimal(15, 2)
+  monthlyLimit    Decimal    @default(20000) @db.Decimal(15, 2)
+  isVirtual       Boolean    @default(false)
+  isContactless   Boolean    @default(true)
+  isOnlineEnabled Boolean    @default(true)
+  isInternational Boolean    @default(false)
+  lastFourDigits  String
+  frozenAt        DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model Beneficiary {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  email         String?
+  phone         String?
+  accountNumber String
+  routingNumber String?
+  bankName      String?
+  bankCode      String?
+  nickname      String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BillPayment {
+  id            String    @id @default(cuid())
+  transactionId String    @unique
+  billerName    String
+  billerCode    String?
+  accountRef    String
+  category      String
+  dueDate       DateTime?
+  createdAt     DateTime  @default(now())
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+}
+
+model Loan {
+  id               String     @id @default(cuid())
+  userId           String
+  loanType         LoanType
+  status           LoanStatus @default(PENDING)
+  principalAmount  Decimal    @db.Decimal(15, 2)
+  interestRate     Decimal    @db.Decimal(5, 4)
+  termMonths       Int
+  monthlyPayment   Decimal    @db.Decimal(15, 2)
+  totalAmount      Decimal    @db.Decimal(15, 2)
+  paidAmount       Decimal    @default(0) @db.Decimal(15, 2)
+  remainingBalance Decimal    @db.Decimal(15, 2)
+  purpose          String?
+  startDate        DateTime?
+  endDate          DateTime?
+  nextPaymentDate  DateTime?
+  approvedAt       DateTime?
+  approvedBy       String?
+  rejectedReason   String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments LoanPayment[]
+}
+
+model LoanPayment {
+  id            String   @id @default(cuid())
+  loanId        String
+  transactionId String   @unique
+  amount        Decimal  @db.Decimal(15, 2)
+  principal     Decimal  @db.Decimal(15, 2)
+  interest      Decimal  @db.Decimal(15, 2)
+  createdAt     DateTime @default(now())
+
+  loan        Loan        @relation(fields: [loanId], references: [id])
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+}
+
+model ScheduledPayment {
+  id            String            @id @default(cuid())
+  userId        String
+  accountId     String
+  amount        Decimal           @db.Decimal(15, 2)
+  description   String
+  frequency     ScheduleFrequency
+  nextRunDate   DateTime
+  endDate       DateTime?
+  beneficiaryId String?
+  billerCode    String?
+  isActive      Boolean           @default(true)
+  lastRunAt     DateTime?
+  runCount      Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  link      String?
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model KYC {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  status         KYCStatus @default(NOT_SUBMITTED)
+  documentType   String?
+  documentNumber String?
+  documentFront  String?
+  documentBack   String?
+  selfieImage    String?
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedBy     String?
+  rejectedReason String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Statement {
+  id           String   @id @default(cuid())
+  accountId    String
+  month        Int
+  year         Int
+  startDate    DateTime
+  endDate      DateTime
+  openBalance  Decimal  @db.Decimal(15, 2)
+  closeBalance Decimal  @db.Decimal(15, 2)
+  totalCredit  Decimal  @db.Decimal(15, 2)
+  totalDebit   Decimal  @db.Decimal(15, 2)
+  fileUrl      String?
+  createdAt    DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, month, year])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  action       String
+  entity       String?
+  entityId     String?
+  oldValues    Json?
+  newValues    Json?
+  ipAddress    String?
+  userAgent    String?
+  success      Boolean  @default(true)
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SupportTicket {
+  id         String    @id @default(cuid())
+  userId     String
+  subject    String
+  message    String
+  status     String    @default("OPEN")
+  priority   String    @default("MEDIUM")
+  category   String
+  resolvedAt DateTime?
+  resolvedBy String?
+  resolution String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}

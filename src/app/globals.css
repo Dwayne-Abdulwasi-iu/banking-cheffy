@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Ensure form input text is visible (black) by default */
+input,
+textarea,
+select {
+  color: #000;
+}
+
+/* Slightly muted but readable placeholder color */
+input::placeholder,
+textarea::placeholder,
+select::placeholder {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+/* Keep dark-mode readable: override when prefers-color-scheme: dark */
+@media (prefers-color-scheme: dark) {
+  input,
+  textarea,
+  select {
+    color: var(--foreground);
+  }
+
+  input::placeholder,
+  textarea::placeholder,
+  select::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* Override browser autofill text color (Chrome, Safari, Edge) */
+input:-webkit-autofill,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #000 !important;
+  transition: background-color 5000s ease-in-out 0s !important;
+}
+
+/* Firefox autofill */
+input:-moz-autofill,
+textarea:-moz-autofill,
+select:-moz-autofill {
+  color: #000 !important;
+}
+
+/* Ensure autofill first-line uses correct color */
+input:-webkit-autofill::first-line,
+textarea:-webkit-autofill::first-line {
+  color: #000 !important;
+}
+
+/* Force input text to black in all states (including focus and user-entered text) */
+input,
+textarea,
+select,
+input:focus,
+textarea:focus,
+select:focus {
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+}

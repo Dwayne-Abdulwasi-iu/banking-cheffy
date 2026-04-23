@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { Prisma } from '@prisma/client';
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
     const loan = await prisma.loan.create({
       data: {
         userId: session.user.id,
-        loanType: loanType as unknown as import('@prisma/client').Prisma.LoanUncheckedCreateInput['loanType'],
+        loanType: loanType as unknown as Prisma.LoanUncheckedCreateInput['loanType'],
         status: "PENDING",
         principalAmount: principal,
         interestRate,
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
         totalAmount,
         remainingBalance: totalAmount,
         purpose,
-      } as import('@prisma/client').Prisma.LoanUncheckedCreateInput,
+      } as Prisma.LoanUncheckedCreateInput,
     });
 
     await prisma.notification.create({

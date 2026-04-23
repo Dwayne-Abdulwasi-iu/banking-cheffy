@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
+import type { Prisma } from '@prisma/client';
 
 interface MongoTransaction {
   _id?: unknown;
@@ -133,7 +134,7 @@ export async function PATCH(
 
   const account = await prisma.account.updateMany({
     where: { id, userId: session.user.id },
-    data: updateData as any,
+    data: updateData as unknown as Prisma.AccountUpdateManyMutationInput,
   });
 
   if (!account.count) {

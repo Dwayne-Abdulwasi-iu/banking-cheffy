@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { Prisma } from '@prisma/client';
 import { generateReference, formatCurrency } from "@/lib/utils";
 import { billPaymentSchema } from "@/lib/validations";
 import { getDb } from "@/lib/mongo";
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Bill payment successful", transaction: { ...txDoc, id: String(txRes.insertedId), _id: txRes.insertedId } }, { status: 200 });
     }
 
-    const result = await prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const account = await tx.account.findFirst({
         where: { id: accountId, userId: session.user.id, status: "ACTIVE" },
       });

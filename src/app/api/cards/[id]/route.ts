@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { Prisma } from '@prisma/client';
 
 export async function PATCH(
   req: NextRequest,
@@ -21,7 +22,7 @@ export async function PATCH(
 
   if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 });
 
-  let updateData: Partial<import('@prisma/client').Prisma.CardUpdateInput> = {};
+  let updateData: Partial<Prisma.CardUpdateInput> = {};
 
   if (action === "freeze") {
     if (card.status === "BLOCKED") {
@@ -46,7 +47,7 @@ export async function PATCH(
 
   const updated = await prisma.card.update({
     where: { id },
-    data: updateData as import('@prisma/client').Prisma.CardUpdateInput,
+    data: updateData as Prisma.CardUpdateInput,
   });
 
   if (action === "freeze" || action === "unfreeze" || action === "block") {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import type { Prisma, TransactionType, TransactionStatus } from '@prisma/client';
 import { getDb } from "@/lib/mongo";
 import { ObjectId } from "mongodb";
 
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
     const userAccounts = await prisma.account.findMany({ where: { userId: session.user.id }, select: { id: true } });
     const accountIds = userAccounts.map((a) => a.id);
 
-    const whereBase: import('@prisma/client').Prisma.TransactionWhereInput = {
+    const whereBase: Prisma.TransactionWhereInput = {
       OR: [
         { fromAccountId: { in: accountIds } },
         { toAccountId: { in: accountIds } },
@@ -98,10 +99,10 @@ export async function GET(req: NextRequest) {
       where.OR = [{ fromAccountId: accountId }, { toAccountId: accountId }];
     }
 
-    if (type) where.type = type as unknown as import('@prisma/client').TransactionType;
-    if (status) where.status = status as unknown as import('@prisma/client').TransactionStatus;
+    if (type) where.type = type as unknown as TransactionType;
+    if (status) where.status = status as unknown as TransactionStatus;
     if (search) {
-      (where as import('@prisma/client').Prisma.TransactionWhereInput).AND = [
+      (where as Prisma.TransactionWhereInput).AND = [
         {
           OR: [
             { description: { contains: search, mode: "insensitive" } },
@@ -116,7 +117,7 @@ export async function GET(req: NextRequest) {
       const createdObj: Record<string, unknown> = {};
       if (startDate) createdObj.gte = new Date(startDate);
       if (endDate) createdObj.lte = new Date(new Date(endDate).setHours(23, 59, 59));
-      (where as import('@prisma/client').Prisma.TransactionWhereInput).createdAt = createdObj as unknown as import('@prisma/client').Prisma.TransactionWhereInput['createdAt'];
+      (where as Prisma.TransactionWhereInput).createdAt = createdObj as unknown as Prisma.TransactionWhereInput['createdAt'];
     }
 
     const [transactions, total] = await Promise.all([

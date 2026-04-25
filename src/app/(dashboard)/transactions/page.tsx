@@ -8,7 +8,7 @@ import {
 import { formatCurrency, formatDateTime, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
-const TX_TYPES = ["ALL", "DEPOSIT", "WITHDRAWAL", "TRANSFER", "BILL_PAYMENT", "LOAN_PAYMENT", "FEE", "INTEREST", "REFUND"];
+const TX_TYPES = ["ALL", "DEPOSIT", "CREDIT", "WITHDRAWAL", "TRANSFER", "BILL_PAYMENT", "LOAN_PAYMENT", "FEE", "INTEREST", "REFUND"];
 const TX_STATUS = ["ALL", "PENDING", "COMPLETED", "FAILED", "REVERSED"];
 
 function TransactionsContent() {

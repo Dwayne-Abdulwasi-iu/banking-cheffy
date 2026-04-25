@@ -37,11 +37,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Hash and update password
+    // Hash and update password, invalidate all sessions
     const hashed = await hashPassword(password);
     await prisma.user.update({
       where: { email },
-      data: { password: hashed },
+      data: { 
+        password: hashed,
+        passwordChangedAt: new Date()
+      },
+    });
+
+    // Delete all sessions for this user (force re-login)
+    await prisma.session.deleteMany({
+      where: {
+        user: {
+          email: email
+        }
+      }
     });
 
     // Delete used token
@@ -56,7 +68,7 @@ export async function POST(req: NextRequest) {
         data: {
           userId: user.id,
           action: "PASSWORD_RESET",
-          newValues: { note: "Password reset via email link" },
+          newValues: { note: "Password reset via email link. All sessions invalidated." },
           ipAddress: req.headers.get("x-forwarded-for") ?? "unknown",
         },
       });
@@ -67,13 +79,13 @@ export async function POST(req: NextRequest) {
           userId: user.id,
           title: "Password Changed",
           message:
-            "Your password was successfully reset. If you did not do this, contact support immediately.",
+            "Your password was successfully reset. You have been logged out from all devices. If you did not do this, contact support immediately.",
           type: "SECURITY",
         },
       });
     }
 
-    return NextResponse.json({ message: "Password reset successful" });
+    return NextResponse.json({ message: "Password reset successful. Please log in with your new password." });
   } catch (err) {
     if (err instanceof z.ZodError) {
       const zErr = err as z.ZodError;

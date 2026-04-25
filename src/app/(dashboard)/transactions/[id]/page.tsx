@@ -46,10 +46,10 @@ export default function TransactionDetailPage() {
   if (!tx) return <div className="max-w-xl mx-auto py-12 text-center text-gray-500">Transaction not found</div>;
 
   // For TRANSFER transactions: if toAccountId is in user's accounts, it's a credit (money in), otherwise debit (money out)
-  // For other types: DEPOSIT, INTEREST, REFUND are credits; WITHDRAWAL, BILL_PAYMENT, LOAN_PAYMENT, FEE are debits
+  // For other types: DEPOSIT, INTEREST, REFUND, CREDIT are credits; WITHDRAWAL, BILL_PAYMENT, LOAN_PAYMENT, FEE are debits
   const isCredit = tx.type === "TRANSFER" 
     ? accountIds.includes(tx.toAccountId) 
-    : ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
+    : ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(tx.type);
 
   const displayCounterpartyName = () => {
     if (tx.counterpartyName) return tx.counterpartyName;

@@ -29,6 +29,7 @@ enum AccountStatus {
 
 enum TransactionType {
   DEPOSIT
+  CREDIT
   WITHDRAWAL
   TRANSFER
   BILL_PAYMENT
@@ -106,6 +107,7 @@ model User {
   email             String    @unique
   emailVerified     DateTime?
   password          String
+  passwordChangedAt DateTime?
   firstName         String
   lastName          String
   phone             String?

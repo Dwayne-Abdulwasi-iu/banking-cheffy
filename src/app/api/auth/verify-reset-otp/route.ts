@@ -64,10 +64,15 @@ export async function POST(req: NextRequest) {
     // Hash new password
     const hashedPassword = await hashPassword(password);
 
-    // Update user password
+    // Update user password and invalidate all sessions
     await usersCollection.updateOne(
       { _id: user._id },
-      { $set: { password: hashedPassword } }
+      { 
+        $set: { 
+          password: hashedPassword,
+          passwordChangedAt: new Date() // Track when password was changed
+        }
+      }
     );
 
     // Delete the used OTP
@@ -76,10 +81,27 @@ export async function POST(req: NextRequest) {
       token: otp,
     });
 
-    console.log(`[VERIFY-OTP] Password reset successful for ${email}`);
+    // Invalidate all sessions for this user (delete any existing session tokens)
+    const sessionsCollection = db.collection("sessions");
+    await sessionsCollection.deleteMany({ userId: user._id.toString() });
+
+    // Create audit log
+    const auditCollection = db.collection("auditLogs");
+    await auditCollection.insertOne({
+      userId: user._id,
+      action: "PASSWORD_RESET",
+      entity: "User",
+      entityId: user._id,
+      details: "Password reset via OTP verification",
+      ipAddress: req.headers.get("x-forwarded-for") || "unknown",
+      success: true,
+      createdAt: new Date(),
+    });
+
+    console.log(`[VERIFY-OTP] Password reset successful for ${email}. All sessions invalidated.`);
 
     return NextResponse.json(
-      { message: "Password reset successfully" },
+      { message: "Password reset successfully. Please log in with your new password." },
       { status: 200 }
     );
   } catch (error) {

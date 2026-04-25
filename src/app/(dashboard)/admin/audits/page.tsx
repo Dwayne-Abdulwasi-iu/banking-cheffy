@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { format } from "date-fns";
 import { Search } from "lucide-react";
 
@@ -11,7 +11,7 @@ export default function AdminAuditsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), q, limit: "20" });
     const res = await fetch(`/api/admin/audits?${params.toString()}`);
@@ -20,9 +20,9 @@ export default function AdminAuditsPage() {
     setItems(data.items || []);
     setTotal(data.total || 0);
     setLoading(false);
-  }
+  }, [page, q]);
 
-  useEffect(() => { load(); }, [q, page]);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

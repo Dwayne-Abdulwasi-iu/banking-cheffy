@@ -62,7 +62,7 @@ export default function AccountDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, router]);
 
   const saveAccountName = async () => {
     setSaving(true);
@@ -221,7 +221,6 @@ export default function AccountDetailPage() {
           <div className="space-y-3">
             {account.transactions.map((tx: PrismaTransaction & { fromAccount?: Partial<Account>; toAccount?: Partial<Account> }) => {
               const sign = getTransactionSign(tx.type, tx.fromAccountId, [String(id)]);
-              const txType = String(tx.type || "").toUpperCase();
               // For TRANSFER: credit only if money is being received TO this account, otherwise it's a debit (money out)
               // For other types: use the sign (+ for deposits/credits, - for withdrawals/debits)
               const isCredit = sign === "+";

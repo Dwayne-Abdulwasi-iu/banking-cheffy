@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle, XCircle, Clock } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -12,15 +12,15 @@ export default function AdminLoansPage() {
   const [filter, setFilter] = useState("PENDING");
   const [isLoading, setIsLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setIsLoading(true);
     const res = await fetch(`/api/admin/loans?status=${filter}`);
     const data = await res.json();
     setLoans(data.loans || []);
     setIsLoading(false);
-  }
+  }, [filter]);
 
-  useEffect(() => { load(); }, [filter]);
+  useEffect(() => { load(); }, [load]);
 
   const updateLoan = async (loanId: string, action: "approve" | "reject") => {
     const res = await fetch("/api/admin/loans", {

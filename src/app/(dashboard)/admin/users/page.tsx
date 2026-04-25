@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { Search, ShieldCheck, UserX, UserCheck, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { formatDate, formatCurrency, getStatusBadgeColor } from "@/lib/utils";
+import { formatDate, formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { useCallback } from "react";
 import type { User } from '@prisma/client';
 
 type RecentTx = { _id?: unknown; id?: string; description?: string; type?: string; amount?: number; createdAt?: string };
 type AdminActionPayload = { userId: string; action: string };
-type AdminAdjustPayload = { userId: string; action: 'adjust-balance'; amount: number; counterpartyName?: string; counterpartyAccountNumber?: string };
 import { toast } from "sonner";
 
 export default function AdminUsersPage() {
@@ -28,16 +28,16 @@ export default function AdminUsersPage() {
   const [counterpartyNameInput, setCounterpartyNameInput] = useState<string>("");
   const [counterpartyAccountInput, setCounterpartyAccountInput] = useState<string>("");
 
-  useEffect(() => { load(); }, [search, page]);
-
-  async function load() {
+  const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), ...(search && { search }) });
     const res = await fetch(`/api/admin/users?${params}`);
     const data = await res.json();
     setUsers(data.users || []);
     setTotal(data.total || 0);
     setIsLoading(false);
-  }
+  }, [page, search]);
+
+  useEffect(() => { load(); }, [load]);
 
   const action = async (userId: string, act: string) => {
     if (act === "adjust-balance") {

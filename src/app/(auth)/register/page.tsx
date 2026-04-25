@@ -60,7 +60,6 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [password, setPassword] = useState("");
 
   const {
     register,
@@ -90,7 +89,7 @@ export default function RegisterPage() {
 
       toast.success("Account created! Please check your email to verify.");
       router.push("/login");
-    } catch (error) {
+    } catch {
       toast.error("An unexpected error occurred");
       setIsLoading(false);
     }
@@ -175,7 +174,7 @@ export default function RegisterPage() {
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
-                {...register("password", { onChange: (e) => setPassword(e.target.value) })}
+                {...register("password")}
                 type={showPassword ? "text" : "password"}
                 placeholder="Create a strong password"
                 className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black text-sm"

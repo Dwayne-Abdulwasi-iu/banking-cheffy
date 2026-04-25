@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Trash2, Info, AlertCircle, DollarSign, ShieldAlert, Star } from "lucide-react";
-import { formatDateTime, getStatusBadgeColor } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { Notification } from '@prisma/client';
 import type { ComponentType } from 'react';

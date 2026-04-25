@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 import { formatCurrency, formatDateTime, getStatusBadgeColor } from "@/lib/utils";
@@ -12,16 +12,16 @@ export default function AdminTransactionsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
 
-  async function load() {
+  const load = useCallback(async () => {
     setIsLoading(true);
     const res = await fetch(`/api/admin/transactions?page=${page}`);
     const data = await res.json();
     setTransactions(data.transactions || []);
     setTotal(data.total || 0);
     setIsLoading(false);
-  }
+  }, [page]);
 
-  useEffect(() => { load(); }, [page]);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

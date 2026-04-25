@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Wallet, Plus, ArrowRightLeft, Eye, MoreHorizontal, TrendingUp, CreditCard, PiggyBank, Building2,
+  Wallet, Plus, ArrowRightLeft, TrendingUp, CreditCard, PiggyBank, Building2,
 } from "lucide-react";
 import {
-  formatCurrency, getAccountTypeLabel, getStatusBadgeColor, formatDate, generateAccountNumber,
+  formatCurrency, getAccountTypeLabel,
 } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";

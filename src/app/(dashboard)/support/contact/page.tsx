@@ -38,6 +38,8 @@ export default function ContactUsPage() {
 
   useEffect(() => {
     fetchMessages();
+    const interval = setInterval(fetchMessages, 2000); // Refresh every 2 seconds for live updates
+    return () => clearInterval(interval);
   }, []);
 
   const fetchMessages = async () => {
@@ -88,19 +90,37 @@ export default function ContactUsPage() {
     e.preventDefault();
     if (!selectedMessage || !replyText.trim()) return;
 
+    const messageToSend = replyText;
     setSubmitting(true);
+
     try {
       const res = await fetch(`/api/contact/messages/${selectedMessage.id}/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reply: replyText }),
+        body: JSON.stringify({ reply: messageToSend }),
       });
 
       if (res.ok) {
+        const newReply: ContactReply = {
+          id: Date.now().toString(),
+          reply: messageToSend,
+          senderName: 'Me',
+          isAdmin: false,
+          createdAt: new Date().toISOString(),
+        };
+
+        // Immediately update the UI with the new reply
+        const updatedMessage = {
+          ...selectedMessage,
+          replies: [...selectedMessage.replies, newReply],
+        };
+        setSelectedMessage(updatedMessage);
         setReplyText('');
-        await fetchMessages();
-        const updated = messages.find(m => m.id === selectedMessage.id);
-        if (updated) setSelectedMessage(updated);
+
+        // Fetch messages in background to sync with server
+        setTimeout(() => {
+          fetchMessages();
+        }, 500);
       }
     } catch (error) {
       console.error('Error sending reply:', error);
@@ -110,40 +130,41 @@ export default function ContactUsPage() {
   };
 
   const getStatusColor = (status: string) => {
-    if (status === 'REPLIED') return 'text-green-600 bg-green-50';
-    if (status === 'READ') return 'text-blue-600 bg-blue-50';
-    return 'text-yellow-600 bg-yellow-50';
+    if (status === 'REPLIED') return 'text-black bg-green-50';
+    if (status === 'READ') return 'text-black bg-blue-50';
+    return 'text-black bg-yellow-50';
   };
 
   return (
     <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-8">Contact Us</h1>
+      <h1 className="text-3xl font-bold mb-8 text-black">Contact Us</h1>
 
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Send Message Form */}
         <div className="lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>Send a Message</CardTitle>
+              <CardTitle className="text-black">Send a Message</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSendMessage} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Subject</label>
+                  <label className="block text-sm font-medium mb-1 text-black">Subject</label>
                   <Input
                     placeholder="Message subject"
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                    className="placeholder-black"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Message</label>
+                  <label className="block text-sm font-medium mb-1 text-black">Message</label>
                   <Textarea
                     placeholder="Type your message here..."
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    className="min-h-32"
+                    className="min-h-32 placeholder-black"
                   />
                 </div>
 
@@ -188,9 +209,9 @@ export default function ContactUsPage() {
                       <CardContent className="pt-6">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
-                            <h3 className="font-semibold">{msg.subject}</h3>
-                            <p className="text-sm text-gray-600 mt-1">{msg.message.substring(0, 100)}...</p>
-                            <p className="text-xs text-gray-400 mt-2">{new Date(msg.createdAt).toLocaleString()}</p>
+                            <h3 className="font-semibold text-black">{msg.subject}</h3>
+                            <p className="text-sm text-black mt-1">{msg.message.substring(0, 100)}...</p>
+                            <p className="text-xs text-black mt-2">{new Date(msg.createdAt).toLocaleString()}</p>
                           </div>
                           <span className={`text-xs font-semibold px-2 py-1 rounded ${getStatusColor(msg.status)}`}>
                             {msg.status}
@@ -223,8 +244,8 @@ export default function ContactUsPage() {
                     <CardHeader>
                       <div className="flex items-start justify-between">
                         <div>
-                          <CardTitle>{selectedMessage.subject}</CardTitle>
-                          <p className="text-sm text-gray-500 mt-2">
+                          <CardTitle className="text-black">{selectedMessage.subject}</CardTitle>
+                          <p className="text-sm text-black mt-2">
                             {new Date(selectedMessage.createdAt).toLocaleString()}
                           </p>
                         </div>
@@ -235,7 +256,7 @@ export default function ContactUsPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="bg-gray-50 p-4 rounded">
-                        <p className="whitespace-pre-wrap">{selectedMessage.message}</p>
+                        <p className="whitespace-pre-wrap text-black">{selectedMessage.message}</p>
                       </div>
                     </CardContent>
                   </Card>
@@ -244,7 +265,7 @@ export default function ContactUsPage() {
                   {selectedMessage.replies.length > 0 && (
                     <Card>
                       <CardHeader>
-                        <CardTitle className="text-lg">Conversation</CardTitle>
+                        <CardTitle className="text-lg text-black">Conversation</CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-4">
                         {selectedMessage.replies.map((reply) => (
@@ -254,15 +275,15 @@ export default function ContactUsPage() {
                               : 'bg-gray-50 border-gray-300'
                           }`}>
                             <div className="flex items-center justify-between mb-2">
-                              <p className="font-semibold text-sm">
+                              <p className="font-semibold text-sm text-black">
                                 {reply.senderName}
-                                {reply.isAdmin && <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Admin</span>}
+                                {reply.isAdmin && <span className="ml-2 text-xs bg-blue-100 text-black px-2 py-1 rounded">Admin</span>}
                               </p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-xs text-black">
                                 {new Date(reply.createdAt).toLocaleString()}
                               </p>
                             </div>
-                            <p className="text-sm whitespace-pre-wrap">{reply.reply}</p>
+                            <p className="text-sm whitespace-pre-wrap text-black">{reply.reply}</p>
                           </div>
                         ))}
                       </CardContent>
@@ -272,7 +293,7 @@ export default function ContactUsPage() {
                   {/* Reply Form */}
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-lg">Send a Reply</CardTitle>
+                      <CardTitle className="text-lg text-black">Send a Reply</CardTitle>
                     </CardHeader>
                     <CardContent>
                       <form onSubmit={handleSendReply} className="space-y-4">
@@ -280,7 +301,7 @@ export default function ContactUsPage() {
                           placeholder="Type your reply..."
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
-                          className="min-h-24"
+                          className="min-h-24 placeholder-black"
                         />
                         <Button
                           type="submit"

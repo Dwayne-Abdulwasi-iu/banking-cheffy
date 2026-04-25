@@ -88,7 +88,7 @@ export function getTransactionSign(
   fromAccountId: string | null,
   userAccountIds: string[]
 ): "+" | "-" {
-  if (type === "DEPOSIT" || type === "INTEREST" || type === "REFUND") return "+";
+  if (type === "DEPOSIT" || type === "INTEREST" || type === "REFUND" || type === "CREDIT") return "+";
   if (type === "WITHDRAWAL" || type === "FEE" || type === "BILL_PAYMENT" || type === "LOAN_PAYMENT") return "-";
   if (type === "TRANSFER") {
     return fromAccountId && userAccountIds.includes(fromAccountId) ? "-" : "+";

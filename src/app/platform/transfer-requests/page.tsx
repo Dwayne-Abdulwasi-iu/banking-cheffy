@@ -59,19 +59,25 @@ export default function TransferRequestsPage() {
   }
 
   async function handleApprove(id: string) {
+    console.log("handleApprove called with id:", id);
     setActioningId(id);
     try {
+      console.log("Sending PATCH request to /api/admin/transfers/" + id);
       const res = await fetch(`/api/admin/transfers/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve" }),
       });
 
+      console.log("Response received:", { status: res.status, ok: res.ok });
+
       if (res.ok) {
+        console.log("Approval successful");
         toast.success("Transfer approved successfully");
         setTransfers(transfers.filter((t) => t.id !== id));
       } else {
         const error = await res.json();
+        console.error("Approval failed:", error);
         toast.error(error.error || "Failed to approve transfer");
       }
     } catch (error) {
@@ -83,19 +89,25 @@ export default function TransferRequestsPage() {
   }
 
   async function handleDecline(id: string) {
+    console.log("handleDecline called with id:", id);
     setActioningId(id);
     try {
+      console.log("Sending PATCH request to /api/admin/transfers/" + id);
       const res = await fetch(`/api/admin/transfers/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "decline" }),
       });
 
+      console.log("Response received:", { status: res.status, ok: res.ok });
+
       if (res.ok) {
+        console.log("Decline successful");
         toast.success("Transfer declined successfully");
         setTransfers(transfers.filter((t) => t.id !== id));
       } else {
         const error = await res.json();
+        console.error("Decline failed:", error);
         toast.error(error.error || "Failed to decline transfer");
       }
     } catch (error) {

@@ -212,3 +212,40 @@ export async function sendLoanStatusEmail(
     html,
   });
 }
+
+export async function sendPasswordResetOTP(
+  email: string,
+  name: string,
+  otp: string
+) {
+  const html = wrapEmail(
+    "Password Reset OTP",
+    `<p style="color:#374151">Hello <strong>${name}</strong>,</p>
+    <p style="color:#374151">We received a request to reset your password. Use the code below to reset your password.</p>
+    <div style="text-align:center;margin:30px 0">
+      <div style="background:#f3f4f6;border:2px solid #1d4ed8;border-radius:8px;padding:20px;display:inline-block">
+        <p style="color:#6b7280;margin:0;font-size:14px">Your verification code</p>
+        <p style="color:#1d4ed8;margin:12px 0 0;font-size:32px;font-weight:bold;letter-spacing:4px">${otp}</p>
+      </div>
+    </div>
+    <p style="color:#6b7280;font-size:14px">This code expires in 10 minutes. If you didn't request a password reset, you can safely ignore this email.</p>
+    <p style="color:#6b7280;font-size:14px">Never share this code with anyone.</p>`
+  );
+
+  try {
+    console.log(`[EMAIL] Preparing to send OTP email to ${email}`);
+    console.log(`[EMAIL] Using SMTP_HOST: ${process.env.SMTP_HOST}, SMTP_USER: ${process.env.SMTP_USER}`);
+    
+    const result = await transporter.sendMail({
+      from: process.env.EMAIL_FROM,
+      to: email,
+      subject: "Your CHAFFEY BANK Password Reset Code: " + otp,
+      html,
+    });
+    
+    console.log(`[EMAIL] Email sent successfully! Message ID: ${result.messageId}`);
+  } catch (error) {
+    console.error(`[EMAIL] Failed to send email to ${email}:`, error);
+    throw error;
+  }
+}

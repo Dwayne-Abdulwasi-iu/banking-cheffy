@@ -92,55 +92,135 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { id: accountId, userId: session.user.id, status: "ACTIVE" },
-  });
+  try {
+    // MongoDB branch
+    if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
+      const db = await getDb();
+      
+      // Find account
+      const account = await db.collection("accounts").findOne({
+        _id: new ObjectId(accountId),
+        userId: session.user.id,
+        status: { $ne: "DELETED" }
+      });
 
-  if (!account) {
-    return NextResponse.json({ error: "Account not found or inactive" }, { status: 404 });
+      if (!account) {
+        return NextResponse.json({ error: "Account not found or inactive" }, { status: 404 });
+      }
+
+      // Max 2 cards per account
+      const cardCount = await db.collection("cards").countDocuments({
+        accountId: accountId,
+        status: { $ne: "BLOCKED" }
+      });
+
+      if (cardCount >= 2) {
+        return NextResponse.json({ error: "Maximum 2 cards per account" }, { status: 400 });
+      }
+
+      const cardNumber = generateCardNumber();
+      const cvv = generateCVV();
+      const now = new Date();
+      const expiryYear = now.getFullYear() + 4;
+      const expiryMonth = now.getMonth() + 1;
+
+      const cardData = {
+        userId: session.user.id,
+        accountId: accountId,
+        cardNumber,
+        cardType,
+        cardName,
+        expiryMonth,
+        expiryYear,
+        cvv,
+        lastFourDigits: cardNumber.slice(-4),
+        isVirtual: isVirtual ?? false,
+        status: "ACTIVE",
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const result = await db.collection("cards").insertOne(cardData);
+
+      await db.collection("notifications").insertOne({
+        userId: session.user.id,
+        type: "CARD",
+        title: "New Card Created",
+        message: `Your ${cardType.toLowerCase()} card ending in ${cardData.lastFourDigits} has been created.`,
+        link: "/cards",
+        createdAt: now,
+        isRead: false,
+      });
+
+      return NextResponse.json(
+        { 
+          message: "Card created successfully", 
+          card: { 
+            ...cardData, 
+            _id: result.insertedId,
+            id: String(result.insertedId),
+            cardNumber: undefined, 
+            cvv: undefined 
+          } 
+        },
+        { status: 201 }
+      );
+    }
+
+    // Prisma branch
+    const account = await prisma.account.findFirst({
+      where: { id: accountId, userId: session.user.id, status: "ACTIVE" },
+    });
+
+    if (!account) {
+      return NextResponse.json({ error: "Account not found or inactive" }, { status: 404 });
+    }
+
+    // Max 2 cards per account
+    const cardCount = await prisma.card.count({
+      where: { accountId, status: { not: "BLOCKED" } },
+    });
+    if (cardCount >= 2) {
+      return NextResponse.json({ error: "Maximum 2 cards per account" }, { status: 400 });
+    }
+
+    const cardNumber = generateCardNumber();
+    const cvv = generateCVV();
+    const now = new Date();
+    const expiryYear = now.getFullYear() + 4;
+    const expiryMonth = now.getMonth() + 1;
+
+    const card = await prisma.card.create({
+      data: {
+        userId: session.user.id,
+        accountId,
+        cardNumber,
+        cardType: cardType as unknown as CardUncheckedCreateInputLocal["cardType"],
+        cardName,
+        expiryMonth,
+        expiryYear,
+        cvv,
+        lastFourDigits: cardNumber.slice(-4),
+        isVirtual: isVirtual ?? false,
+      } as any,
+    });
+
+    await prisma.notification.create({
+      data: {
+        userId: session.user.id,
+        type: "CARD",
+        title: "New Card Created",
+        message: `Your ${cardType.toLowerCase()} card ending in ${card.lastFourDigits} has been created.`,
+        link: "/cards",
+      },
+    });
+
+    return NextResponse.json(
+      { message: "Card created successfully", card: { ...card, cardNumber: undefined, cvv: undefined } },
+      { status: 201 }
+    );
+  } catch (err: unknown) {
+    console.error('Cards POST error:', err);
+    return NextResponse.json({ error: (err as Error)?.message || 'Internal server error' }, { status: 500 });
   }
-
-  // Max 2 cards per account
-  const cardCount = await prisma.card.count({
-    where: { accountId, status: { not: "BLOCKED" } },
-  });
-  if (cardCount >= 2) {
-    return NextResponse.json({ error: "Maximum 2 cards per account" }, { status: 400 });
-  }
-
-  const cardNumber = generateCardNumber();
-  const cvv = generateCVV();
-  const now = new Date();
-  const expiryYear = now.getFullYear() + 4;
-  const expiryMonth = now.getMonth() + 1;
-
-      const card = await prisma.card.create({
-    data: {
-      userId: session.user.id,
-      accountId,
-      cardNumber,
-      cardType: cardType as unknown as CardUncheckedCreateInputLocal["cardType"],
-      cardName,
-      expiryMonth,
-      expiryYear,
-      cvv,
-      lastFourDigits: cardNumber.slice(-4),
-      isVirtual: isVirtual ?? false,
-    } as any,
-  });
-
-  await prisma.notification.create({
-    data: {
-      userId: session.user.id,
-      type: "CARD",
-      title: "New Card Created",
-      message: `Your ${cardType.toLowerCase()} card ending in ${card.lastFourDigits} has been created.`,
-      link: "/cards",
-    },
-  });
-
-  return NextResponse.json(
-    { message: "Card created successfully", card: { ...card, cardNumber: undefined, cvv: undefined } },
-    { status: 201 }
-  );
 }

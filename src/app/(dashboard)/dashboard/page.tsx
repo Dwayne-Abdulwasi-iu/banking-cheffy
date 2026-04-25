@@ -11,7 +11,7 @@ import {
   ArrowUpRight, ArrowDownLeft, ShieldCheck, AlertTriangle,
 } from "lucide-react";
 import {
-  formatCurrency, formatDate, getTransactionSign, getGreeting, getStatusBadgeColor, getAccountTypeLabel,
+  formatCurrency, formatDate, getStatusBadgeColor, getAccountTypeLabel,
 } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { Account, Transaction } from '@prisma/client';
@@ -62,9 +62,17 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    // Get this month's date range
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    
+    const startDate = firstDay.toISOString().split('T')[0];
+    const endDate = lastDay.toISOString().split('T')[0];
+    
     Promise.all([
       fetch("/api/accounts").then((r) => r.json()),
-      fetch("/api/transactions?limit=8").then((r) => r.json()),
+      fetch(`/api/transactions?limit=100&startDate=${startDate}&endDate=${endDate}`).then((r) => r.json()),
     ]).then(([accs, txData]) => {
       setAccounts(Array.isArray(accs) ? accs : []);
       setTransactions(txData?.transactions || []);
@@ -149,9 +157,10 @@ export default function DashboardPage() {
         <StatCard
           title="This Month's Spending"
           value={formatCurrency(transactions.reduce((s, t) => {
-            const sign = getTransactionSign(String(t.type || ""), t.fromAccountId, accountIds || []);
+            const sign = ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(String(t.type || "")) ? "+" : "-";
             const amt = Math.abs(Number(t.amount || 0) || 0);
-            return s + (sign === "-" ? amt : 0);
+            const fee = Math.abs(Number(t.fee || 0) || 0);
+            return s + (sign === "-" ? (amt + fee) : 0);
           }, 0))}
           icon={TrendingDown}
           color="bg-red-500"
@@ -160,7 +169,7 @@ export default function DashboardPage() {
         <StatCard
           title="This Month's Income"
           value={formatCurrency(transactions.reduce((s, t) => {
-            const sign = getTransactionSign(String(t.type || ""), t.fromAccountId, accountIds || []);
+            const sign = ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(String(t.type || "")) ? "+" : "-";
             const amt = Math.abs(Number(t.amount || 0) || 0);
             return s + (sign === "+" ? amt : 0);
           }, 0))}
@@ -224,7 +233,7 @@ export default function DashboardPage() {
                 {accounts.slice(0, 4).map((acc, i) => (
                   <div key={acc.id} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: CHART_COLORS[i] }} aria-hidden="true" />
                       <span className="text-sm text-gray-600">{getAccountTypeLabel(acc.accountType)}</span>
                     </div>
                     <span className="text-sm font-semibold text-gray-900">{formatCurrency(acc.balance)}</span>
@@ -261,9 +270,9 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-4">
                         <div
                           className="w-12 h-12 rounded-xl flex items-center justify-center"
-                          style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] + "20" }}
+                          style={{ backgroundColor: CHART_COLORS[i] + "20" }}
                         >
-                          <Wallet className="h-6 w-6" style={{ color: CHART_COLORS[i % CHART_COLORS.length] }} />
+                          <Wallet className="h-6 w-6" style={{ color: CHART_COLORS[i] }} aria-hidden="true" />
                         </div>
                         <div>
                           <p className="font-semibold text-gray-900">{acc.accountName}</p>
@@ -329,7 +338,7 @@ export default function DashboardPage() {
         ) : (
           <div className="divide-y divide-gray-50">
             {transactions.map((txn) => {
-              const sign = getTransactionSign(txn.type, txn.fromAccountId, accountIds);
+              const sign = ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(txn.type) ? "+" : "-";
               const isCredit = sign === "+";
               return (
                 <Link key={txn.id} href={`/transactions/${txn.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors">

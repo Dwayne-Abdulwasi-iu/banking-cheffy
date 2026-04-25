@@ -36,7 +36,7 @@ export default function AdminMessagesPage() {
 
   useEffect(() => {
     fetchMessages();
-    const interval = setInterval(fetchMessages, 30000); // Refresh every 30 seconds
+    const interval = setInterval(fetchMessages, 2000); // Refresh every 2 seconds for live updates
     return () => clearInterval(interval);
   }, []);
 
@@ -58,19 +58,38 @@ export default function AdminMessagesPage() {
     e.preventDefault();
     if (!selectedMessage || !replyText.trim()) return;
 
+    const messageToSend = replyText;
     setSubmitting(true);
+
     try {
       const res = await fetch(`/api/contact/messages/${selectedMessage.id}/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reply: replyText }),
+        body: JSON.stringify({ reply: messageToSend }),
       });
 
       if (res.ok) {
+        const newReply: ContactReply = {
+          id: Date.now().toString(),
+          reply: messageToSend,
+          senderName: 'Admin',
+          isAdmin: true,
+          createdAt: new Date().toISOString(),
+        };
+
+        // Immediately update the UI with the new reply
+        const updatedMessage = {
+          ...selectedMessage,
+          replies: [...selectedMessage.replies, newReply],
+          status: 'REPLIED',
+        };
+        setSelectedMessage(updatedMessage);
         setReplyText('');
-        await fetchMessages();
-        const updated = messages.find(m => m.id === selectedMessage.id);
-        if (updated) setSelectedMessage(updated);
+
+        // Fetch messages in background to sync with server
+        setTimeout(() => {
+          fetchMessages();
+        }, 500);
       }
     } catch (error) {
       console.error('Error sending reply:', error);
@@ -86,9 +105,9 @@ export default function AdminMessagesPage() {
   };
 
   const getStatusBadgeColor = (status: string) => {
-    if (status === 'REPLIED') return 'bg-green-100 text-green-800';
-    if (status === 'READ') return 'bg-blue-100 text-blue-800';
-    return 'bg-yellow-100 text-yellow-800';
+    if (status === 'REPLIED') return 'bg-green-100 text-black';
+    if (status === 'READ') return 'bg-blue-100 text-black';
+    return 'bg-yellow-100 text-black';
   };
 
   const filteredMessages = filter === 'ALL' ? messages : messages.filter(m => m.status === filter);
@@ -100,7 +119,7 @@ export default function AdminMessagesPage() {
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
           <MessageSquare className="w-8 h-8" />
-          <h1 className="text-3xl font-bold">Customer Messages</h1>
+          <h1 className="text-3xl font-bold text-black">Customer Messages</h1>
         </div>
         {unreadCount > 0 && (
           <div className="bg-red-100 text-red-800 px-4 py-2 rounded-full font-semibold">
@@ -114,7 +133,7 @@ export default function AdminMessagesPage() {
         <div className="lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>Messages</CardTitle>
+              <CardTitle className="text-black">Messages</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-2 mb-4">
@@ -126,7 +145,7 @@ export default function AdminMessagesPage() {
                     onClick={() => setFilter(status as any)}
                   >
                     {status}
-                    <span className="ml-auto text-xs bg-gray-200 px-2 py-1 rounded">
+                    <span className="ml-auto text-xs bg-gray-200 text-black px-2 py-1 rounded">
                       {status === 'ALL' ? messages.length : messages.filter(m => m.status === status).length}
                     </span>
                   </Button>
@@ -134,9 +153,9 @@ export default function AdminMessagesPage() {
               </div>
 
               {loading ? (
-                <p className="text-gray-500">Loading messages...</p>
+                <p className="text-black">Loading messages...</p>
               ) : filteredMessages.length === 0 ? (
-                <p className="text-gray-500">No messages</p>
+                <p className="text-black">No messages</p>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {filteredMessages.map((msg) => (
@@ -151,14 +170,14 @@ export default function AdminMessagesPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
-                          <h4 className="font-semibold text-sm truncate">{msg.userName}</h4>
-                          <p className="text-xs text-gray-600 truncate">{msg.subject}</p>
+                            <h4 className="font-semibold text-sm truncate text-black">{msg.userName}</h4>
+                          <p className="text-xs text-black truncate">{msg.subject}</p>
                         </div>
                         <span className={`text-xs font-semibold px-2 py-1 rounded whitespace-nowrap ${getStatusBadgeColor(msg.status)}`}>
                           {msg.status === 'UNREAD' ? '●' : msg.status === 'REPLIED' ? '✓' : '○'}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-400 mt-1">{new Date(msg.createdAt).toLocaleString()}</p>
+                      <p className="text-xs text-black mt-1">{new Date(msg.createdAt).toLocaleString()}</p>
                     </div>
                   ))}
                 </div>
@@ -173,8 +192,8 @@ export default function AdminMessagesPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="text-center py-8">
-                  <MessageSquare className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-500">Select a message to view details</p>
+                  <MessageSquare className="w-12 h-12 text-gray-500 mx-auto mb-3" />
+                  <p className="text-black">Select a message to view details</p>
                 </div>
               </CardContent>
             </Card>
@@ -185,12 +204,12 @@ export default function AdminMessagesPage() {
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <CardTitle>{selectedMessage.subject}</CardTitle>
+                      <CardTitle className="text-black">{selectedMessage.subject}</CardTitle>
                       <div className="mt-3 space-y-1">
-                        <p className="text-sm">
-                          <span className="font-semibold">From:</span> {selectedMessage.userName} ({selectedMessage.userEmail})
+                        <p className="text-sm text-black">
+                          <span className="font-semibold text-black">From:</span> {selectedMessage.userName} ({selectedMessage.userEmail})
                         </p>
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-black">
                           {new Date(selectedMessage.createdAt).toLocaleString()}
                         </p>
                       </div>
@@ -202,7 +221,7 @@ export default function AdminMessagesPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="bg-gray-50 p-4 rounded border border-gray-200">
-                    <p className="whitespace-pre-wrap text-sm">{selectedMessage.message}</p>
+                    <p className="whitespace-pre-wrap text-sm text-black">{selectedMessage.message}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -211,7 +230,7 @@ export default function AdminMessagesPage() {
               {selectedMessage.replies.length > 0 && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Conversation ({selectedMessage.replies.length})</CardTitle>
+                    <CardTitle className="text-lg text-black">Conversation ({selectedMessage.replies.length})</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {selectedMessage.replies.map((reply) => (
@@ -224,7 +243,7 @@ export default function AdminMessagesPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <p className="font-semibold text-sm">
+                          <p className="font-semibold text-sm text-black">
                             {reply.senderName}
                             {reply.isAdmin && (
                               <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
@@ -232,11 +251,11 @@ export default function AdminMessagesPage() {
                               </span>
                             )}
                           </p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-black">
                             {new Date(reply.createdAt).toLocaleString()}
                           </p>
                         </div>
-                        <p className="text-sm whitespace-pre-wrap">{reply.reply}</p>
+                        <p className="text-sm whitespace-pre-wrap text-black">{reply.reply}</p>
                       </div>
                     ))}
                   </CardContent>
@@ -246,7 +265,7 @@ export default function AdminMessagesPage() {
               {/* Reply Form */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Send Reply</CardTitle>
+                  <CardTitle className="text-lg text-black">Send Reply</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSendReply} className="space-y-4">
@@ -254,7 +273,7 @@ export default function AdminMessagesPage() {
                       placeholder="Type your reply to the customer..."
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
-                      className="min-h-32"
+                      className="min-h-32 placeholder-black"
                     />
                     <Button
                       type="submit"

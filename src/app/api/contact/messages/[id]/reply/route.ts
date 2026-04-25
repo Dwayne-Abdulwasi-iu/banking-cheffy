@@ -19,34 +19,35 @@ export async function POST(
       return NextResponse.json({ error: 'Reply text is required' }, { status: 400 });
     }
 
-    // Verify the message exists and belongs to the user or user is admin
+    // Verify the message exists and belongs to the user
     const message = await prisma.contactMessage.findUnique({
       where: { id },
-      include: { user: true },
     });
 
     if (!message) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } });
-    if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-
-    // Check permissions
+    // Check permissions - allow author or admin
     const isAuthor = message.userId === session.user.id;
-    const isAdmin = user.role === 'ADMIN';
-
+    const userRole = (session.user as any).role;
+    const isAdmin = userRole === 'ADMIN';
+    
     if (!isAuthor && !isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
+
+    // Use session info for sender details
+    const senderName = `${session.user.firstName} ${session.user.lastName}`.trim() || 'User';
+    const senderEmail = session.user.email || '';
 
     // Create reply
     const newReply = await prisma.contactReply.create({
       data: {
         messageId: id,
         senderId: session.user.id,
-        senderName: `${user.firstName} ${user.lastName}`,
-        senderEmail: user.email,
+        senderName,
+        senderEmail,
         isAdmin,
         reply,
       },
@@ -93,7 +94,7 @@ export async function POST(
               userId: admin.id,
               type: 'SYSTEM',
               title: 'User Reply to Contact Message',
-              message: `${user.firstName} ${user.lastName} replied to their message: "${message.subject}"`,
+              message: `${senderName} replied to their message: "${message.subject}"`,
               link: `/admin/messages`,
               metadata: { messageId: id, replyId: newReply.id, type: 'contact' } as any,
             },

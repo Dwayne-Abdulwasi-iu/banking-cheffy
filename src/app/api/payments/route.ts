@@ -76,6 +76,7 @@ export async function POST(req: NextRequest) {
       const txRes = await txColl.insertOne(txDoc);
       await bpColl.insertOne({ transactionId: String(txRes.insertedId), billerName, billerCode, accountRef, category, createdAt: new Date() });
       await notifColl.insertOne({ userId: session.user.id, type: "TRANSACTION", title: "Bill Payment Successful", message: `${formatCurrency(payAmount)} paid to ${billerName}. Ref: ${reference}`, link: `/transactions/${String(txRes.insertedId)}`, createdAt: new Date(), isRead: false });
+      await notifColl.insertOne({ userId: session.user.id, type: "TRANSACTION", title: "Account Debited", message: `${formatCurrency(payAmount)} has been debited from your account. Balance: ${formatCurrency(newBalance)}`, link: `/transactions/${String(txRes.insertedId)}`, createdAt: new Date(), isRead: false });
       try { ((globalThis as unknown) as { __adminStatsCache?: unknown }).__adminStatsCache = null; } catch (e) {}
 
       return NextResponse.json({ message: "Bill payment successful", transaction: { ...txDoc, id: String(txRes.insertedId), _id: txRes.insertedId } }, { status: 200 });
@@ -133,6 +134,16 @@ export async function POST(req: NextRequest) {
           type: "TRANSACTION",
           title: "Bill Payment Successful",
           message: `${formatCurrency(payAmount)} paid to ${billerName}. Ref: ${reference}`,
+          link: `/transactions/${transaction.id}`,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: session.user.id,
+          type: "TRANSACTION",
+          title: "Account Debited",
+          message: `${formatCurrency(payAmount)} has been debited from your account. Balance: ${formatCurrency(newBalance)}`,
           link: `/transactions/${transaction.id}`,
         },
       });

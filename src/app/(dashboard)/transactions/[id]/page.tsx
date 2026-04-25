@@ -13,6 +13,7 @@ export default function TransactionDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const [tx, setTx] = useState<any>(null);
+  const [accountIds, setAccountIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -23,6 +24,7 @@ export default function TransactionDetailPage() {
         const found = data.transactions?.[0];
         if (!found) { router.push("/transactions"); return; }
         setTx(found);
+        setAccountIds(data.accountIds || []);
         setIsLoading(false);
       });
   }, [id]);
@@ -43,7 +45,11 @@ export default function TransactionDetailPage() {
 
   if (!tx) return <div className="max-w-xl mx-auto py-12 text-center text-gray-500">Transaction not found</div>;
 
-  const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type) || String(tx.type || "").toUpperCase().includes("CREDIT") || Number(tx.amount) > 0;
+  // For TRANSFER transactions: if toAccountId is in user's accounts, it's a credit (money in), otherwise debit (money out)
+  // For other types: DEPOSIT, INTEREST, REFUND are credits; WITHDRAWAL, BILL_PAYMENT, LOAN_PAYMENT, FEE are debits
+  const isCredit = tx.type === "TRANSFER" 
+    ? accountIds.includes(tx.toAccountId) 
+    : ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
 
   const displayCounterpartyName = () => {
     if (tx.counterpartyName) return tx.counterpartyName;

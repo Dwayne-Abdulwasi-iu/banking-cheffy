@@ -47,11 +47,29 @@ export async function GET(req: NextRequest) {
       const userAccounts = await db.collection("accounts").find({ userId: session.user.id }).project({ _id: 1 }).toArray();
       const accountIds = userAccounts.map((a: MongoAccount) => a._id ? String(a._id) : a.id).filter(Boolean);
 
+      console.log("🔍 [TRANSACTIONS] User's accounts:", {
+        userId: session.user.id,
+        accountIds: accountIds,
+        accountCount: userAccounts.length,
+      });
+
       const filter: Record<string, unknown> = { $or: [ { fromAccountId: { $in: accountIds } }, { toAccountId: { $in: accountIds } } ] };
-      if (accountId && accountIds.includes(accountId)) (filter as Record<string, unknown>).$or = [ { fromAccountId: accountId }, { toAccountId: accountId } ];
-      if (type) (filter as Record<string, unknown>).type = type;
-      if (status) (filter as Record<string, unknown>).status = status;
-      if (search) (filter as Record<string, unknown>).$text = { $search: search };
+      if (accountId && accountIds.includes(accountId)) {
+        console.log("🔍 [TRANSACTIONS] Filtering by single accountId:", accountId);
+        (filter as Record<string, unknown>).$or = [ { fromAccountId: accountId }, { toAccountId: accountId } ];
+      }
+      if (type) {
+        console.log("🔍 [TRANSACTIONS] Filtering by type:", type);
+        (filter as Record<string, unknown>).type = type;
+      }
+      if (status) {
+        console.log("🔍 [TRANSACTIONS] Filtering by status:", status);
+        (filter as Record<string, unknown>).status = status;
+      }
+      if (search) {
+        console.log("🔍 [TRANSACTIONS] Filtering by search:", search);
+        (filter as Record<string, unknown>).$text = { $search: search };
+      }
       if (startDate || endDate) {
         const createdFilter: Record<string, unknown> = {};
         if (startDate) createdFilter.$gte = new Date(startDate);
@@ -59,8 +77,51 @@ export async function GET(req: NextRequest) {
         (filter as Record<string, unknown>).createdAt = createdFilter;
       }
 
+      console.log("🔍 [TRANSACTIONS] Final filter:", JSON.stringify(filter, null, 2));
+
+      // Check if ANY transaction exists with this reference (debug)
+      const allTxns = await db.collection("transactions").find({}).toArray();
+      console.log("🔍 [TRANSACTIONS] Total transactions in DB:", allTxns.length);
+      if (search) {
+        const txWithRef = await db.collection("transactions").findOne({ reference: search });
+        console.log("🔍 [TRANSACTIONS] Looking for reference '" + search + "':", txWithRef ? "FOUND" : "NOT FOUND");
+        if (txWithRef) {
+          console.log("🔍 [TRANSACTIONS] Transaction details:", {
+            id: txWithRef._id,
+            reference: (txWithRef as any).reference,
+            status: (txWithRef as any).status,
+            fromAccountId: (txWithRef as any).fromAccountId,
+            toAccountId: (txWithRef as any).toAccountId,
+            userId: (txWithRef as any).userId
+          });
+        }
+      }
+
       const total = await db.collection("transactions").countDocuments(filter);
       const transactions = await db.collection("transactions").find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray();
+
+      console.log("🔍 [TRANSACTIONS] Query results:", {
+        total: total,
+        returned: transactions.length,
+        filter: JSON.stringify(filter),
+        queryParams: { page, limit, type, status, accountId, search, startDate, endDate }
+      });
+
+      if (transactions.length > 0) {
+        console.log("🔍 [TRANSACTIONS] First 3 transactions:", transactions.slice(0, 3).map((t: MongoTransaction) => ({
+          id: t.id || t._id,
+          fromAccountId: t.fromAccountId,
+          toAccountId: t.toAccountId,
+          type: (t as any).type,
+          status: (t as any).status,
+          reference: (t as any).reference,
+          amount: (t as any).amount
+        })));
+      } else {
+        console.log("🔍 [TRANSACTIONS] ⚠️ NO transactions returned! Checking accounts...");
+        const acctCheck = await db.collection("accounts").findOne({ _id: accountIds.length > 0 ? new ObjectId(accountIds[0]) : undefined });
+        console.log("🔍 [TRANSACTIONS] First account check:", acctCheck);
+      }
 
       // Simple populate for fromAccount/toAccount
       const accountsMap: Record<string, MongoAccount> = {};

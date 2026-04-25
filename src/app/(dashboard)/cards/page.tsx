@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard, Lock, Unlock, PlusCircle, ShieldAlert, Settings, Eye, EyeOff } from "lucide-react";
+import { CreditCard, Lock, Unlock, PlusCircle, ShieldAlert, Settings, Eye, EyeOff, Trash2 } from "lucide-react";
 import { formatDate, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import type { Card as PrismaCard, Account as PrismaAccount } from '@prisma/clien
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function CardsPage() {
-  type CardWithExtras = Partial<PrismaCard> & Record<string, any> & { dailyLimit?: number | any; onlinePurchases?: boolean; internationalTransactions?: boolean; contactlessEnabled?: boolean };
+  type CardWithExtras = Partial<PrismaCard> & Record<string, any> & { dailyLimit?: number | any; isOnlineEnabled?: boolean; isInternational?: boolean; isContactless?: boolean };
   type AccountShort = Partial<PrismaAccount>;
   const [cards, setCards] = useState<CardWithExtras[]>([]);
   const [accounts, setAccounts] = useState<AccountShort[]>([]);
@@ -17,7 +17,7 @@ export default function CardsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [selectedCard, setSelectedCard] = useState<any>(null);
   const [showCVV, setShowCVV] = useState<string | null>(null);
-  const [newCard, setNewCard] = useState({ accountId: "", cardType: "DEBIT", cardholderName: "" });
+  const [newCard, setNewCard] = useState({ accountId: "", cardType: "DEBIT", cardName: "" });
   const [isCreating, setIsCreating] = useState(false);
 
   const load = async () => {
@@ -43,23 +43,38 @@ export default function CardsPage() {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"block" | "delete">("block");
 
   const blockCard = async (cardId: string) => {
     setConfirmTarget(cardId);
+    setConfirmAction("block");
     setConfirmOpen(true);
   };
 
-  const doBlockCard = async () => {
+  const deleteCard = async (cardId: string) => {
+    setConfirmTarget(cardId);
+    setConfirmAction("delete");
+    setConfirmOpen(true);
+  };
+
+  const handleConfirm = async () => {
     if (!confirmTarget) return;
     setConfirmOpen(false);
-    const res = await fetch(`/api/cards/${confirmTarget}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "block" }) });
-    if (res.ok) { toast.success("Card blocked"); load(); }
-    else toast.error("Failed to block card");
+    
+    if (confirmAction === "block") {
+      const res = await fetch(`/api/cards/${confirmTarget}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "block" }) });
+      if (res.ok) { toast.success("Card blocked"); load(); }
+      else toast.error("Failed to block card");
+    } else if (confirmAction === "delete") {
+      const res = await fetch(`/api/cards/${confirmTarget}`, { method: "DELETE" });
+      if (res.ok) { toast.success("Card deleted"); load(); }
+      else toast.error("Failed to delete card");
+    }
     setConfirmTarget(null);
   };
 
   const createCard = async () => {
-    if (!newCard.accountId || !newCard.cardholderName) { toast.error("Fill all fields"); return; }
+    if (!newCard.accountId || !newCard.cardName) { toast.error("Fill all fields"); return; }
     setIsCreating(true);
     const res = await fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newCard) });
     const data = await res.json();
@@ -150,6 +165,10 @@ export default function CardsPage() {
                     <ShieldAlert className="h-3.5 w-3.5" /> Block
                   </button>
                 )}
+                <button onClick={() => deleteCard(String(card.id))}
+                  className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200">
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
                 <button onClick={() => setSelectedCard(card)}
                   className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 ml-auto">
                   <Settings className="h-3.5 w-3.5" /> Limits
@@ -178,8 +197,8 @@ export default function CardsPage() {
             <h2 className="text-xl font-bold text-gray-900 mb-5">Request New Card</h2>
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-gray-700 block mb-1.5">Link to Account</label>
-                  <select value={newCard.accountId} onChange={e => setNewCard(n => ({ ...n, accountId: e.target.value }))}
+                <label htmlFor="accountSelect" className="text-sm font-medium text-gray-700 block mb-1.5">Link to Account</label>
+                  <select id="accountSelect" value={newCard.accountId} onChange={e => setNewCard(n => ({ ...n, accountId: e.target.value }))}
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">Select account</option>
                   {accounts.map((a) => <option key={String(a.id)} value={String(a.id)}>{a.accountName}</option>)}
@@ -199,7 +218,7 @@ export default function CardsPage() {
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">Cardholder Name</label>
-                <input type="text" value={newCard.cardholderName} onChange={e => setNewCard(n => ({ ...n, cardholderName: e.target.value }))}
+                <input type="text" value={newCard.cardName} onChange={e => setNewCard(n => ({ ...n, cardName: e.target.value }))}
                   placeholder="As it should appear on the card"
                   className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
@@ -213,17 +232,24 @@ export default function CardsPage() {
           </div>
         </div>
       )}
-      <ConfirmDialog open={confirmOpen} title="Block Card" description="Permanently block this card? This cannot be undone." confirmLabel="Block" onConfirm={doBlockCard} onCancel={() => setConfirmOpen(false)} />
+      <ConfirmDialog 
+        open={confirmOpen} 
+        title={confirmAction === "delete" ? "Delete Card" : "Block Card"} 
+        description={confirmAction === "delete" ? "Permanently delete this card? This cannot be undone." : "Permanently block this card? This cannot be undone."} 
+        confirmLabel={confirmAction === "delete" ? "Delete" : "Block"} 
+        onConfirm={handleConfirm} 
+        onCancel={() => setConfirmOpen(false)} 
+      />
     </div>
   );
 }
 
 function CardSettingsModal({ card, onClose, onSave }: { card: Partial<PrismaCard> & Record<string, any>; onClose: () => void; onSave: () => void }) {
-  const [limits, setLimits] = useState<{ dailyLimit: number; onlinePurchases: boolean; internationalTransactions: boolean; contactlessEnabled: boolean }>({
+  const [limits, setLimits] = useState<{ dailyLimit: number; isOnlineEnabled: boolean; isInternational: boolean; isContactless: boolean }>({
     dailyLimit: Number(card.dailyLimit) || 1000,
-    onlinePurchases: card.onlinePurchases ?? true,
-    internationalTransactions: card.internationalTransactions ?? false,
-    contactlessEnabled: card.contactlessEnabled ?? true,
+    isOnlineEnabled: card.isOnlineEnabled ?? true,
+    isInternational: card.isInternational ?? false,
+    isContactless: card.isContactless ?? true,
   });
   const [saving, setSaving] = useState(false);
 
@@ -245,8 +271,8 @@ function CardSettingsModal({ card, onClose, onSave }: { card: Partial<PrismaCard
 
         <div className="space-y-5">
           <div>
-            <label className="text-sm font-medium text-gray-700 block mb-2">Daily Spending Limit</label>
-            <input type="range" min="100" max="10000" step="100" value={limits.dailyLimit}
+            <label htmlFor="dailyLimit" className="text-sm font-medium text-gray-700 block mb-2">Daily Spending Limit</label>
+            <input id="dailyLimit" type="range" min="100" max="10000" step="100" value={limits.dailyLimit}
               onChange={e => setLimits(l => ({ ...l, dailyLimit: Number(e.target.value) }))}
               className="w-full accent-blue-600" />
             <div className="flex justify-between text-xs text-gray-500 mt-1">
@@ -257,15 +283,16 @@ function CardSettingsModal({ card, onClose, onSave }: { card: Partial<PrismaCard
           </div>
 
           {([
-            { key: 'onlinePurchases', label: 'Online Purchases' },
-            { key: 'internationalTransactions', label: 'International Transactions' },
-            { key: 'contactlessEnabled', label: 'Contactless Payments' },
+            { key: 'isOnlineEnabled', label: 'Online Purchases' },
+            { key: 'isInternational', label: 'International Transactions' },
+            { key: 'isContactless', label: 'Contactless Payments' },
           ] as const).map(({ key, label }) => (
             <div key={key} className="flex items-center justify-between">
               <span className="text-sm font-medium text-gray-700">{label}</span>
               <button onClick={() => setLimits(l => ({ ...l, [key]: !l[key as keyof typeof l] }))}
                 className={cn("relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
-                  limits[key as keyof typeof limits] ? "bg-blue-600" : "bg-gray-200")}>
+                  limits[key as keyof typeof limits] ? "bg-blue-600" : "bg-gray-200")}
+                aria-label={`Toggle ${label}`}>
                 <span className={cn("inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
                   limits[key as keyof typeof limits] ? "translate-x-6" : "translate-x-1")} />
               </button>

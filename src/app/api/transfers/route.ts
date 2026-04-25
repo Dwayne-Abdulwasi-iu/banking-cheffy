@@ -5,6 +5,8 @@ import prisma from "@/lib/prisma";
 import type { PrismaClientType } from '@/lib/prisma-local';
 import { generateReference, formatCurrency } from "@/lib/utils";
 import { sendTransactionEmail } from "@/lib/email";
+import { getDb } from "@/lib/mongo";
+import { ObjectId } from "mongodb";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -50,6 +52,58 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // Sync to MongoDB if using MongoDB database
+      if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
+        try {
+          const db = await getDb();
+          console.log("📝 [TRANSFER-CREATE] Syncing internal transfer to MongoDB:", reference);
+          // Use upsert to avoid duplicate key errors - match by reference
+          const mongoResult = await db.collection("transactions").updateOne(
+            { reference },
+            { $set: {
+              fromAccountId,
+              toAccountId,
+              type: "TRANSFER",
+              status: "PENDING",
+              amount: transferAmount,
+              fee,
+              description: description || "Transfer",
+              reference,
+              createdAt: new Date(),
+              updatedAt: new Date()
+            }},
+            { upsert: true }
+          );
+          console.log("✅ [TRANSFER-CREATE] MongoDB sync successful for", reference, "(upserted:", !!mongoResult.upsertedId, ")");
+          
+          // Create notifications in MongoDB
+          const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
+          if (adminUser) {
+            await db.collection("notifications").insertOne({
+              userId: adminUser.id,
+              type: "TRANSACTION",
+              title: "Transfer Approval Required",
+              message: `Transfer of ${formatCurrency(transferAmount)} requires approval. Ref: ${reference}`,
+              link: `/platform`,
+              createdAt: new Date(),
+              isRead: false,
+            });
+          }
+
+          await db.collection("notifications").insertOne({
+            userId: session.user.id,
+            type: "TRANSACTION",
+            title: "Transfer Initiated",
+            message: `Transfer of ${formatCurrency(transferAmount)} initiated. Status: Pending approval. Ref: ${reference}`,
+            link: `/transactions/${pending.id}`,
+            createdAt: new Date(),
+            isRead: false,
+          });
+        } catch (syncErr: any) {
+          console.warn("⚠️ [TRANSFER-CREATE] MongoDB sync failed:", syncErr.message);
+        }
+      }
+
       // Notify admins (try to pick an admin user id)
       try {
         const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
@@ -65,8 +119,19 @@ export async function POST(req: NextRequest) {
             },
           });
         }
+
+        // Notify user about transfer initiation
+        await prisma.notification.create({
+          data: {
+            userId: session.user.id,
+            type: "TRANSACTION",
+            title: "Transfer Initiated",
+            message: `Transfer of ${formatCurrency(transferAmount)} initiated. Status: Pending approval. Ref: ${reference}`,
+            link: `/transactions/${pending.id}`,
+          },
+        });
       } catch (e) {
-        console.error("Failed to create admin notification:", e);
+        console.error("Failed to create notification:", e);
       }
 
       return NextResponse.json({ message: "Transfer request created", transaction: pending }, { status: 200 });
@@ -88,6 +153,69 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    console.log("External/Beneficiary transfer created:", {
+      transactionId: pending.id,
+      reference: pending.reference,
+      fromAccountId: pending.fromAccountId,
+      toAccountId: pending.toAccountId,
+      status: pending.status,
+      amount: pending.amount,
+      type: pending.type,
+    });
+
+    // Sync to MongoDB if using MongoDB database
+    if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
+      try {
+        const db = await getDb();
+        console.log("📝 [TRANSFER-CREATE] Syncing external/beneficiary transfer to MongoDB:", reference);
+        // Use upsert to avoid duplicate key errors - match by reference
+        const mongoResult = await db.collection("transactions").updateOne(
+          { reference },
+          { $set: {
+            fromAccountId,
+            toAccountId: null,
+            type: "TRANSFER",
+            status: "PENDING",
+            amount: transferAmount,
+            fee,
+            description: description || (beneficiaryId ? `Beneficiary transfer` : `External transfer`),
+            reference,
+            metadata: { beneficiaryId: beneficiaryId || null, externalAccountNumber: body.externalAccountNumber || null, externalBankName: body.externalBankName || null },
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }},
+          { upsert: true }
+        );
+        console.log("✅ [TRANSFER-CREATE] MongoDB sync successful for", reference, "(upserted:", !!mongoResult.upsertedId, ")");
+        
+        // Create notifications in MongoDB
+        const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
+        if (adminUser) {
+          await db.collection("notifications").insertOne({
+            userId: adminUser.id,
+            type: "TRANSACTION",
+            title: "Transfer Approval Required",
+            message: `Transfer of ${formatCurrency(transferAmount)} requires approval. Ref: ${reference}`,
+            link: `/platform`,
+            createdAt: new Date(),
+            isRead: false,
+          });
+        }
+
+        await db.collection("notifications").insertOne({
+          userId: session.user.id,
+          type: "TRANSACTION",
+          title: "Transfer Initiated",
+          message: `Transfer of ${formatCurrency(transferAmount)} initiated. Status: Pending approval. Ref: ${reference}`,
+          link: `/transactions/${pending.id}`,
+          createdAt: new Date(),
+          isRead: false,
+        });
+      } catch (syncErr: any) {
+        console.warn("⚠️ [TRANSFER-CREATE] MongoDB sync failed:", syncErr.message);
+      }
+    }
+
     try {
       const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
       if (adminUser) {
@@ -102,8 +230,19 @@ export async function POST(req: NextRequest) {
           },
         });
       }
+
+      // Notify user about account debit
+      await prisma.notification.create({
+        data: {
+          userId: session.user.id,
+          type: "TRANSACTION",
+          title: "Transfer Initiated",
+          message: `Transfer of ${formatCurrency(transferAmount)} initiated. Status: Pending approval. Ref: ${reference}`,
+          link: `/transactions/${pending.id}`,
+        },
+      });
     } catch (e) {
-      console.error("Failed to create admin notification:", e);
+      console.error("Failed to create notification:", e);
     }
 
     return NextResponse.json({ message: "Transfer request created", transaction: pending }, { status: 200 });

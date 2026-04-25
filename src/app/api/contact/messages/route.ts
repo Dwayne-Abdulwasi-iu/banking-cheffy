@@ -28,20 +28,22 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const { subject, message } = await req.json();
+    const body = await req.json();
+    const { subject, message } = body;
 
     if (!subject?.trim() || !message?.trim()) {
       return NextResponse.json({ error: 'Subject and message are required' }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } });
-    if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    // Use session user info instead of looking up from database
+    const userName = `${session.user.firstName} ${session.user.lastName}`.trim() || 'User';
+    const userEmail = session.user.email || '';
 
     const newMessage = await prisma.contactMessage.create({
       data: {
         userId: session.user.id,
-        userName: `${user.firstName} ${user.lastName}`,
-        userEmail: user.email,
+        userName,
+        userEmail,
         subject,
         message,
         status: 'UNREAD',
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
             userId: admin.id,
             type: 'SYSTEM',
             title: 'New Contact Message',
-            message: `${user.firstName} ${user.lastName} sent a message: "${subject}"`,
+            message: `${userName} sent a message: "${subject}"`,
             link: `/admin/messages`,
             metadata: { messageId: newMessage.id, type: 'contact' } as any,
           },
@@ -71,6 +73,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(newMessage, { status: 201 });
   } catch (error) {
     console.error('POST /api/contact/messages error:', error);
-    return NextResponse.json({ error: 'Failed to create message' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create message', details: (error as any)?.message }, { status: 500 });
   }
 }

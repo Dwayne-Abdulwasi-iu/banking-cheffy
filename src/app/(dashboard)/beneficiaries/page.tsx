@@ -7,13 +7,13 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
 
 export default function BeneficiariesPage() {
-  const [beneficiaries, setBeneficiaries] = useState<Array<{ id: string; beneficiaryName: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
-  const [filtered, setFiltered] = useState<Array<{ id: string; beneficiaryName: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
+  const [beneficiaries, setBeneficiaries] = useState<Array<{ id: string; name: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
+  const [filtered, setFiltered] = useState<Array<{ id: string; name: string; bankName?: string; accountNumber?: string; nickname?: string; email?: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [form, setForm] = useState({ beneficiaryName: "", bankName: "", accountNumber: "", routingNumber: "", nickname: "", email: "" });
+  const [form, setForm] = useState({ name: "", bankName: "", accountNumber: "", routingNumber: "", nickname: "", email: "" });
 
   async function load() {
     const res = await fetch("/api/beneficiaries");
@@ -26,20 +26,20 @@ export default function BeneficiariesPage() {
 
   useEffect(() => {
     const q = search.toLowerCase();
-    setFiltered(beneficiaries.filter(b => b.beneficiaryName.toLowerCase().includes(q) || b.bankName?.toLowerCase().includes(q) || b.accountNumber?.includes(q)));
+    setFiltered(beneficiaries.filter(b => b.name.toLowerCase().includes(q) || b.bankName?.toLowerCase().includes(q) || b.accountNumber?.includes(q)));
   }, [search, beneficiaries]);
 
   const addBeneficiary = async () => {
-    if (!form.beneficiaryName || !form.accountNumber) { toast.error("Name and account number are required"); return; }
+    if (!form.name || !form.accountNumber) { toast.error("Name and account number are required"); return; }
     setIsSubmitting(true);
     const res = await fetch("/api/beneficiaries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
     const data = await res.json();
     if (!res.ok) { toast.error(data.error || "Failed to add beneficiary"); }
-    else { toast.success("Beneficiary added!"); setShowAdd(false); setForm({ beneficiaryName: "", bankName: "", accountNumber: "", routingNumber: "", nickname: "", email: "" }); load(); }
+    else { toast.success("Beneficiary added!"); setShowAdd(false); setForm({ name: "", bankName: "", accountNumber: "", routingNumber: "", nickname: "", email: "" }); load(); }
     setIsSubmitting(false);
   };
 
-  const deleteBeneficiary = async (id: string, name: string) => {
+  const deleteBeneficiary = async (id: string) => {
     setConfirmTarget(id);
     setConfirmOpen(true);
   };
@@ -93,10 +93,10 @@ export default function BeneficiariesPage() {
           {filtered.map((b, i) => (
             <div key={b.id} className="flex items-center gap-4 p-5 hover:bg-gray-50 transition-colors">
               <div className={cn("w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-sm", COLORS[i % COLORS.length])}>
-                {getInitials(b.beneficiaryName)}
+                {getInitials(b.name)}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-gray-900">{b.beneficiaryName}</p>
+                <p className="font-semibold text-gray-900">{b.name}</p>
                 <p className="text-gray-500 text-sm">{b.nickname ? `"${b.nickname}" · ` : ""}{b.bankName || "External Bank"}</p>
                 <p className="text-gray-400 text-xs font-mono mt-0.5">&bull;&bull;&bull;&bull; {b.accountNumber?.slice(-4)}</p>
               </div>
@@ -105,8 +105,9 @@ export default function BeneficiariesPage() {
                   className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-blue-100 text-blue-700 hover:bg-blue-200">
                   <ArrowRightLeft className="h-3.5 w-3.5" /> Transfer
                 </a>
-                <button onClick={() => deleteBeneficiary(b.id, b.beneficiaryName)}
-                  className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                <button onClick={() => deleteBeneficiary(b.id)}
+                  className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  aria-label={`Delete beneficiary ${b.name || b.accountNumber}`}>
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -124,7 +125,7 @@ export default function BeneficiariesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-sm font-medium text-gray-700 block mb-1.5">Full Name *</label>
-                  <input type="text" value={form.beneficiaryName} onChange={e => setForm(f => ({ ...f, beneficiaryName: e.target.value }))}
+                  <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                     placeholder="John Doe"
                     className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>

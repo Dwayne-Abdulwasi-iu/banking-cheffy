@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useCallback } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight, ArrowDownLeft, Search, Filter, Download, RefreshCw, ChevronLeft, ChevronRight,
+  ArrowUpRight, ArrowDownLeft, Search, Download, RefreshCw, ChevronLeft, ChevronRight,
 } from "lucide-react";
-import { formatCurrency, formatDateTime, getStatusBadgeColor, getTransactionSign } from "@/lib/utils";
+import { formatCurrency, formatDateTime, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 const TX_TYPES = ["ALL", "DEPOSIT", "WITHDRAWAL", "TRANSFER", "BILL_PAYMENT", "LOAN_PAYMENT", "FEE", "INTEREST", "REFUND"];
@@ -28,13 +28,7 @@ function TransactionsContent() {
   });
   const pageSize = 20;
 
-  useEffect(() => {
-    fetch("/api/accounts").then(r => r.json()).then(d => setAccounts(Array.isArray(d) ? d : []));
-  }, []);
-
-  // `filters.accountId` initialized from URL during state initialization above
-
-  const loadTransactions = async () => {
+  const loadTransactions = useCallback(async () => {
     setIsLoading(true);
     const params = new URLSearchParams({
       page: String(page),
@@ -51,12 +45,26 @@ function TransactionsContent() {
     setTransactions(data.transactions || []);
     setTotal(data.total || 0);
     setIsLoading(false);
-  };
+  }, [filters, page, pageSize]);
+
+  useEffect(() => {
+    fetch("/api/accounts").then(r => r.json()).then(d => setAccounts(Array.isArray(d) ? d : []));
+  }, []);
+
+  // `filters.accountId` initialized from URL during state initialization above
 
   useEffect(() => {
     const t = setTimeout(() => loadTransactions(), 0);
     return () => clearTimeout(t);
-  }, [page, filters]);
+  }, [page, filters, loadTransactions]);
+
+  // Auto-refresh transactions every 5 seconds to catch admin approvals/declines
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadTransactions();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [loadTransactions]);
 
   const exportCSV = () => {
     const rows = [
@@ -87,9 +95,14 @@ function TransactionsContent() {
           <h1 className="text-2xl font-bold text-gray-900">Transaction History</h1>
           <p className="text-sm text-gray-500 mt-1">{total} total transactions</p>
         </div>
-        <button onClick={exportCSV} className="flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50">
-          <Download className="h-4 w-4" /> Export CSV
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => loadTransactions()} disabled={isLoading} className="flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50 disabled:opacity-50">
+            <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} /> Refresh
+          </button>
+          <button onClick={exportCSV} className="flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50">
+            <Download className="h-4 w-4" /> Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -112,6 +125,7 @@ function TransactionsContent() {
             value={filters.accountId}
             onChange={(e) => { setFilters(f => ({ ...f, accountId: e.target.value })); setPage(1); }}
             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            aria-label="Filter by account"
           >
             <option value="">All Accounts</option>
             {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
@@ -122,6 +136,7 @@ function TransactionsContent() {
             value={filters.type}
             onChange={(e) => { setFilters(f => ({ ...f, type: e.target.value })); setPage(1); }}
             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            aria-label="Filter by transaction type"
           >
             {TX_TYPES.map(t => <option key={t} value={t}>{t === "ALL" ? "All Types" : t.replace("_", " ")}</option>)}
           </select>
@@ -133,15 +148,22 @@ function TransactionsContent() {
             value={filters.status}
             onChange={(e) => { setFilters(f => ({ ...f, status: e.target.value })); setPage(1); }}
             className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            aria-label="Filter by transaction status"
           >
             {TX_STATUS.map(s => <option key={s} value={s}>{s === "ALL" ? "All Statuses" : s}</option>)}
           </select>
 
           {/* Date Range */}
-          <input type="date" value={filters.from} onChange={(e) => { setFilters(f => ({ ...f, from: e.target.value })); setPage(1); }}
-            className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          <input type="date" value={filters.to} onChange={(e) => { setFilters(f => ({ ...f, to: e.target.value })); setPage(1); }}
-            className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div>
+            <label htmlFor="fromDate" className="sr-only">From Date</label>
+            <input id="fromDate" type="date" value={filters.from} onChange={(e) => { setFilters(f => ({ ...f, from: e.target.value })); setPage(1); }}
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label htmlFor="toDate" className="sr-only">To Date</label>
+            <input id="toDate" type="date" value={filters.to} onChange={(e) => { setFilters(f => ({ ...f, to: e.target.value })); setPage(1); }}
+              className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
         </div>
       </div>
 
@@ -172,10 +194,8 @@ function TransactionsContent() {
             </div>
 
             {transactions.map((tx) => {
-              const accountIds = accounts.map(a => String(a.id));
-              const sign = getTransactionSign(String(tx.type || ""), tx.fromAccountId, accountIds);
               const txType = String(tx.type || "").toUpperCase();
-              const isCredit = sign === "+" || txType.includes("CREDIT") || ["DEPOSIT", "INTEREST", "REFUND"].includes(txType) || Number(tx.amount) > 0;
+              const isCredit = ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(txType);
               return (
                 <Link key={tx.id} href={`/transactions/${tx.id}`} className="grid grid-cols-12 gap-4 px-6 py-4 items-center border-b border-gray-50 hover:bg-gray-50 transition-colors last:border-0">
                   <div className="col-span-1">
@@ -214,12 +234,14 @@ function TransactionsContent() {
           <p className="text-sm text-gray-500">Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}</p>
           <div className="flex items-center gap-2">
             <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-              className="p-2 border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50">
+              className="p-2 border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50"
+              aria-label="Previous page">
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="text-sm font-medium px-3">Page {page} of {totalPages}</span>
             <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-              className="p-2 border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50">
+              className="p-2 border border-gray-200 rounded-lg disabled:opacity-40 hover:bg-gray-50"
+              aria-label="Next page">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>

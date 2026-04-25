@@ -1,30 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { sendPasswordResetEmail } from "@/lib/email";
-import crypto from "crypto";
+import { getDb } from "@/lib/mongo";
+import { sendPasswordResetOTP } from "@/lib/email";
+import { ObjectId } from "mongodb";
 
 export async function POST(req: NextRequest) {
   const { email } = await req.json();
 
   if (!email) return NextResponse.json({ error: "Email is required" }, { status: 400 });
 
-  // Always return success to prevent email enumeration
-  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  const db = await getDb();
+  const usersCollection = db.collection("users");
+  const user = await usersCollection.findOne({ email: email.toLowerCase() });
 
   if (user) {
-    const token = crypto.randomBytes(32).toString("hex");
-    const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
-    await prisma.verificationToken.upsert({
-      where: { identifier_token: { identifier: email.toLowerCase(), token } },
-      create: { identifier: email.toLowerCase(), token, expires },
-      update: { expires },
-    });
+    console.log(`[FORGOT-PASSWORD] User found: ${email}, OTP: ${otp}`);
 
-    const resetUrl = `${process.env.NEXTAUTH_URL}/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+    try {
+      const tokensCollection = db.collection("verificationTokens");
+      await tokensCollection.updateOne(
+        { identifier: email.toLowerCase(), token: otp },
+        { $set: { identifier: email.toLowerCase(), token: otp, expires } },
+        { upsert: true }
+      );
 
-    await sendPasswordResetEmail(email, user.firstName || "User", resetUrl);
+      console.log(`[FORGOT-PASSWORD] Attempting to send OTP email to ${email}...`);
+      await sendPasswordResetOTP(email, user.name || user.firstName || "User", otp);
+      console.log(`[FORGOT-PASSWORD] Email sent successfully!`);
+    } catch (error) {
+      console.error("[FORGOT-PASSWORD] Error sending OTP email:", error);
+    }
+  } else {
+    console.log(`[FORGOT-PASSWORD] User not found: ${email}`);
   }
 
-  return NextResponse.json({ message: "If an account with that email exists, we've sent a password reset link." });
+  return NextResponse.json({ message: "If an account with that email exists, we've sent a password reset code." });
 }

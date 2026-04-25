@@ -73,3 +73,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+
+  if (!id) {
+    return NextResponse.json({ error: "ID is required" }, { status: 400 });
+  }
+
+  try {
+    if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
+      const db = await getDb();
+      const { ObjectId } = await import("mongodb");
+      
+      // Soft delete - mark as inactive instead of removing
+      const result = await db.collection("beneficiaries").updateOne(
+        { _id: new ObjectId(id), userId: session.user.id },
+        { $set: { isActive: false, updatedAt: new Date() } }
+      );
+      
+      if (result.matchedCount === 0) {
+        return NextResponse.json({ error: "Beneficiary not found" }, { status: 404 });
+      }
+      
+      return NextResponse.json({ success: true });
+    }
+
+    // Prisma fallback
+    await prisma.beneficiary.update({
+      where: { id },
+      data: { isActive: false },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('Beneficiaries DELETE error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

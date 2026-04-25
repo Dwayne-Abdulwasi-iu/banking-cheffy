@@ -9,8 +9,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // Check if user is admin
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } });
-  if (!user || user.role !== 'ADMIN') {
+  if (session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

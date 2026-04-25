@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DollarSign, Plus, TrendingDown, CheckCircle, Clock, AlertCircle } from "lucide-react";
+import { Clock, CheckCircle, AlertCircle, Loader, Plus } from "lucide-react";
 import { formatCurrency, formatDate, getLoanTypeLabel, getStatusBadgeColor } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import type { Account } from '@prisma/client';
 
 const LOAN_TYPES = [
   { value: "PERSONAL", label: "Personal Loan", rate: "10.5%", max: "$50,000", desc: "For any personal need" },
   { value: "AUTO", label: "Auto Loan", rate: "6.9%", max: "$100,000", desc: "Buy your dream car" },
-  { value: "HOME", label: "Home Loan", rate: "4.5%", max: "$1,000,000", desc: "Purchase or refinance" },
+  { value: "MORTGAGE", label: "Mortgage Loan", rate: "4.5%", max: "$1,000,000", desc: "Purchase or refinance" },
   { value: "BUSINESS", label: "Business Loan", rate: "8.5%", max: "$500,000", desc: "Grow your business" },
   { value: "STUDENT", label: "Student Loan", rate: "3.5%", max: "$150,000", desc: "Finance your education" },
-  { value: "EMERGENCY", label: "Emergency Loan", rate: "15.0%", max: "$10,000", desc: "Quick emergency funds" },
 ];
 
 export default function LoansPage() {
   const [loans, setLoans] = useState<any[]>([]);
-  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showApply, setShowApply] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,9 +26,6 @@ export default function LoansPage() {
     amount: "",
     termMonths: "12",
     purpose: "",
-    disbursementAccountId: "",
-    monthlyIncome: "",
-    employmentStatus: "EMPLOYED",
   });
 
   const load = async () => {
@@ -42,13 +39,13 @@ export default function LoansPage() {
   useEffect(() => { const t = setTimeout(() => load(), 0); return () => clearTimeout(t); }, []);
 
   const applyLoan = async () => {
-    if (!form.loanType || !form.amount || !form.purpose || !form.disbursementAccountId) {
+    if (!form.loanType || !form.amount || !form.purpose) {
       toast.error("Please fill all required fields"); return;
     }
     setIsSubmitting(true);
     const res = await fetch("/api/loans", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, amount: parseFloat(form.amount), termMonths: parseInt(form.termMonths), monthlyIncome: parseFloat(form.monthlyIncome || "0") }),
+      body: JSON.stringify({ loanType: form.loanType, principalAmount: parseFloat(form.amount), termMonths: parseInt(form.termMonths), purpose: form.purpose }),
     });
     const data = await res.json();
     if (!res.ok) { toast.error(data.error || "Application failed"); }
@@ -59,7 +56,7 @@ export default function LoansPage() {
   const selectedType = LOAN_TYPES.find(t => t.value === form.loanType);
   const monthlyPayment = form.amount && form.loanType
     ? (() => {
-      const rateMap: Record<string, number> = { PERSONAL: 0.105, AUTO: 0.069, HOME: 0.045, BUSINESS: 0.085, STUDENT: 0.035, EMERGENCY: 0.15 };
+      const rateMap: Record<string, number> = { PERSONAL: 0.1099, AUTO: 0.0799, MORTGAGE: 0.0699, BUSINESS: 0.0999, STUDENT: 0.0549 };
       const r = (rateMap[form.loanType] || 0.1) / 12;
       const n = parseInt(form.termMonths);
       const P = parseFloat(form.amount);
@@ -139,7 +136,7 @@ export default function LoansPage() {
                         <span>{progress.toFixed(0)}%</span>
                       </div>
                       <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-blue-500 to-green-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
+                        <div className="h-full bg-gradient-to-r from-blue-500 to-green-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} aria-label="Loan repayment progress" />
                       </div>
                       <div className="flex justify-between text-xs text-gray-400 mt-1.5">
                         <span>Started {formatDate(loan.startDate)}</span>
@@ -188,8 +185,8 @@ export default function LoansPage() {
                     className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-700 block mb-1.5">Term (Months)</label>
-                  <select value={form.termMonths} onChange={e => setForm(f => ({ ...f, termMonths: e.target.value }))}
+                  <label htmlFor="termSelect" className="text-sm font-medium text-gray-700 block mb-1.5">Term (Months)</label>
+                  <select id="termSelect" value={form.termMonths} onChange={e => setForm(f => ({ ...f, termMonths: e.target.value }))}
                     className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                     {[6, 12, 24, 36, 48, 60, 84, 120, 180, 240, 360].map(m => <option key={m} value={m}>{m} months</option>)}
                   </select>
@@ -212,28 +209,11 @@ export default function LoansPage() {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-gray-700 block mb-1.5">Disbursement Account</label>
-                <select value={form.disbursementAccountId} onChange={e => setForm(f => ({ ...f, disbursementAccountId: e.target.value }))}
-                  className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="">Select account</option>
-                  {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm font-medium text-gray-700 block mb-1.5">Monthly Income ($)</label>
-                  <input type="number" value={form.monthlyIncome} onChange={e => setForm(f => ({ ...f, monthlyIncome: e.target.value }))}
-                    placeholder="0.00"
-                    className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 block mb-1.5">Employment Status</label>
-                  <select value={form.employmentStatus} onChange={e => setForm(f => ({ ...f, employmentStatus: e.target.value }))}
-                    className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    {["EMPLOYED", "SELF_EMPLOYED", "UNEMPLOYED", "RETIRED", "STUDENT"].map(s => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
-                  </select>
-                </div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">Purpose</label>
+                <textarea value={form.purpose} onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))}
+                  placeholder="Describe the purpose of this loan..."
+                  rows={2}
+                  className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
               </div>
             </div>
 

@@ -107,7 +107,9 @@ export default function AccountDetailPage() {
           <div>
             {editName ? (
               <div className="flex items-center gap-2">
+                <label htmlFor="accountNameInput" className="sr-only">Account Name</label>
                 <input
+                  id="accountNameInput"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   className="bg-white/20 text-white placeholder-white/60 border border-white/30 rounded-lg px-3 py-1.5 text-sm outline-none"
@@ -120,7 +122,7 @@ export default function AccountDetailPage() {
             ) : (
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold">{account.accountName}</h1>
-                <button onClick={() => setEditName(true)} className="opacity-70 hover:opacity-100">
+                <button onClick={() => setEditName(true)} className="opacity-70 hover:opacity-100" aria-label="Edit account name">
                   <Settings className="h-4 w-4" />
                 </button>
               </div>
@@ -220,12 +222,9 @@ export default function AccountDetailPage() {
             {account.transactions.map((tx: PrismaTransaction & { fromAccount?: Partial<Account>; toAccount?: Partial<Account> }) => {
               const sign = getTransactionSign(tx.type, tx.fromAccountId, [String(id)]);
               const txType = String(tx.type || "").toUpperCase();
-              const isCredit =
-                txType.includes("CREDIT") ||
-                ["DEPOSIT", "INTEREST", "REFUND"].includes(txType) ||
-                (txType === "TRANSFER" && (String(tx.toAccountId) === String(id) || String(tx.toAccount?.id) === String(id))) ||
-                Number(tx.amount || 0) > 0 ||
-                sign === "+";
+              // For TRANSFER: credit only if money is being received TO this account, otherwise it's a debit (money out)
+              // For other types: use the sign (+ for deposits/credits, - for withdrawals/debits)
+              const isCredit = sign === "+";
               return (
                 <Link key={tx.id} href={`/transactions/${tx.id}`} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors">
                   <div className={cn("w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0", isCredit ? "bg-green-100" : "bg-red-100")}>

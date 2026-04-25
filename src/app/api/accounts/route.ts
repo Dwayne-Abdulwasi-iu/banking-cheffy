@@ -24,8 +24,48 @@ export async function GET(req: NextRequest) {
   try {
     if ((process.env.DATABASE_URL || "").startsWith("mongodb")) {
       const db = await getDb();
-      const accounts = await db.collection("accounts").find({ userId: session.user.id }).sort({ isPrimary: -1, createdAt: 1 }).toArray();
-      const mapped = accounts.map((a: MongoAccount) => ({ ...a, id: a._id ? String(a._id) : a.id }));
+      
+      // Get accounts
+      const accounts = await db.collection("accounts")
+        .find({ userId: session.user.id })
+        .sort({ isPrimary: -1, createdAt: 1 })
+        .toArray();
+      
+      // For each account, calculate balance from transactions
+      const mapped = [];
+      for (const acc of accounts) {
+        const accountId = String(acc._id);
+        
+        // Get all transactions for this account
+        const transactions = await db.collection("transactions")
+          .find({
+            $or: [
+              { fromAccountId: accountId },
+              { toAccountId: accountId }
+            ],
+            status: "COMPLETED"
+          })
+          .toArray();
+        
+        // Calculate balance
+        let balance = 0;
+        for (const tx of transactions) {
+          if (tx.fromAccountId === accountId) {
+            balance -= (tx.amount || 0);
+            balance -= (tx.fee || 0);
+          } else if (tx.toAccountId === accountId) {
+            balance += (tx.amount || 0);
+          }
+        }
+        
+        mapped.push({
+          ...acc,
+          id: accountId,
+          availableBalance: balance,
+          balance: balance,
+        });
+      }
+      
       return NextResponse.json(mapped);
     }
 

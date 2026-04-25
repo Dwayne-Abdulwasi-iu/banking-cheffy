@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Download, FileText } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Account, Transaction as PrismaTransaction } from '@prisma/client';
@@ -13,41 +13,64 @@ export default function StatementsPage() {
   const [transactions, setTransactions] = useState<PrismaTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => { fetch("/api/accounts").then(r => r.json()).then(d => { const accs = Array.isArray(d) ? d : []; setAccounts(accs); if (accs.length > 0) setSelectedAccount(accs[0].id); }); }, []);
-  useEffect(() => { if (selectedAccount) loadTx(); }, [selectedAccount, period]);
-
-  const loadTx = async () => {
+  const loadTx = useCallback(async () => {
     setIsLoading(true);
-    const from = new Date(); from.setDate(from.getDate() - parseInt(period));
+    const from = new Date(); 
+    from.setDate(from.getDate() - parseInt(period));
     const params = new URLSearchParams({ accountId: selectedAccount, from: from.toISOString(), limit: "100" });
     const res = await fetch(`/api/transactions?${params}`);
     const data = await res.json();
     setTransactions(data.transactions || []);
     setIsLoading(false);
-  };
+  }, [selectedAccount, period]);
+
+  useEffect(() => { 
+    fetch("/api/accounts")
+      .then(r => r.json())
+      .then(d => { 
+        const accs = Array.isArray(d) ? d : []; 
+        setAccounts(accs); 
+        if (accs.length > 0) setSelectedAccount(accs[0].id); 
+      }); 
+  }, []);
+
+  useEffect(() => { 
+    if (selectedAccount) loadTx(); 
+  }, [selectedAccount, period, loadTx]);
 
   const downloadPDF = async () => {
     const { jsPDF } = await import("jspdf");
     const doc = new jsPDF();
-    const account = accounts.find(a => a.id === selectedAccount);
+    const account = accounts.find((a: Account) => a.id === selectedAccount);
 
-    doc.setFontSize(20); doc.text("CHAFFEY BANK", 20, 20);
-    doc.setFontSize(12); doc.text("Account Statement", 20, 30);
+    doc.setFontSize(20); 
+    doc.text("CHAFFEY BANK", 20, 20);
+    doc.setFontSize(12); 
+    doc.text("Account Statement", 20, 30);
     doc.text(`Account: ${account?.accountName} (${account?.accountNumber})`, 20, 40);
     doc.text(`Period: Last ${period} days`, 20, 50);
     doc.text(`Generated: ${formatDate(new Date().toISOString())}`, 20, 60);
 
     doc.setFontSize(10);
     let y = 75;
-    doc.text("Date", 20, y); doc.text("Description", 50, y); doc.text("Type", 120, y); doc.text("Amount", 175, y);
-    y += 5; doc.line(20, y, 190, y); y += 5;
+    doc.text("Date", 20, y); 
+    doc.text("Description", 50, y); 
+    doc.text("Type", 120, y); 
+    doc.text("Amount", 175, y);
+    y += 5; 
+    doc.line(20, y, 190, y); 
+    y += 5;
 
-    const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
-    const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
+    const totalIn = transactions
+      .filter((t: PrismaTransaction) => ["DEPOSIT","INTEREST","REFUND","CREDIT"].includes(t.type))
+      .reduce((s: number, t: PrismaTransaction) => s + Number(t.amount || 0), 0);
+    const totalOut = transactions
+      .filter((t: PrismaTransaction) => !["DEPOSIT","INTEREST","REFUND","CREDIT"].includes(t.type))
+      .reduce((s: number, t: PrismaTransaction) => s + Number(t.amount || 0), 0);
 
-    transactions.forEach(tx => {
+    transactions.forEach((tx: PrismaTransaction) => {
       if (y > 270) { doc.addPage(); y = 20; }
-      const isCredit = ["DEPOSIT","INTEREST","REFUND"].includes(tx.type);
+      const isCredit = ["DEPOSIT","INTEREST","REFUND","CREDIT"].includes(tx.type);
       doc.text(formatDate(tx.createdAt), 20, y);
       doc.text((tx.description || '').slice(0, 35), 50, y);
       doc.text(tx.type.replace(/_/g, " "), 120, y);
@@ -57,18 +80,27 @@ export default function StatementsPage() {
       y += 7;
     });
 
-    y += 5; doc.line(20, y, 190, y); y += 7;
-    doc.text(`Total Credits: +$${totalIn.toFixed(2)}`, 20, y); y += 6;
-    doc.text(`Total Debits: -$${totalOut.toFixed(2)}`, 20, y); y += 6;
-    doc.setFontSize(12); doc.text(`Net: $${(totalIn - totalOut).toFixed(2)}`, 20, y);
+    y += 5; 
+    doc.line(20, y, 190, y); 
+    y += 7;
+    doc.text(`Total Credits: +$${totalIn.toFixed(2)}`, 20, y); 
+    y += 6;
+    doc.text(`Total Debits: -$${totalOut.toFixed(2)}`, 20, y); 
+    y += 6;
+    doc.setFontSize(12); 
+    doc.text(`Net: $${(totalIn - totalOut).toFixed(2)}`, 20, y);
 
     doc.save(`statement-${account?.accountName}-${period}days.pdf`);
     toast.success("Statement downloaded!");
   };
 
-  const account = accounts.find(a => a.id === selectedAccount);
-  const totalIn = transactions.filter(t => ["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
-  const totalOut = transactions.filter(t => !["DEPOSIT","INTEREST","REFUND"].includes(t.type)).reduce((s, t) => s + Number(t.amount || 0), 0);
+  const account = accounts.find((a: Account) => a.id === selectedAccount);
+  const totalIn = transactions
+    .filter((t: PrismaTransaction) => ["DEPOSIT","INTEREST","REFUND","CREDIT"].includes(t.type))
+    .reduce((s: number, t: PrismaTransaction) => s + Number(t.amount || 0), 0);
+  const totalOut = transactions
+    .filter((t: PrismaTransaction) => !["DEPOSIT","INTEREST","REFUND","CREDIT"].includes(t.type))
+    .reduce((s: number, t: PrismaTransaction) => s + Number(t.amount || 0), 0);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -86,11 +118,13 @@ export default function StatementsPage() {
       {/* Filters */}
       <div className="flex gap-3">
         <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)}
-          className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          aria-label="Select account">
           {accounts.map((a: Account) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
         </select>
         <select value={period} onChange={e => setPeriod(e.target.value)}
-          className="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          aria-label="Select time period">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
           <option value="90">Last 90 days</option>
@@ -126,7 +160,7 @@ export default function StatementsPage() {
         ) : (
           <div className="divide-y divide-gray-50">
             {transactions.map((tx: PrismaTransaction) => {
-              const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
+              const isCredit = ["DEPOSIT", "INTEREST", "REFUND", "CREDIT"].includes(tx.type);
               return (
                 <div key={tx.id} className="flex items-center px-6 py-3 hover:bg-gray-50">
                   <div className="w-28 text-xs text-gray-500">{formatDate(tx.createdAt)}</div>

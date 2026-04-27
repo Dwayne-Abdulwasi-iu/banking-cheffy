@@ -107,7 +107,12 @@ model User {
   email             String    @unique
   emailVerified     DateTime?
   password          String
+  pin               String?
   passwordChangedAt DateTime?
+  pinCreatedAt      DateTime?
+  pinExpiresAt      DateTime?
+  pinAttempts       Int       @default(0)
+  pinLockedUntil    DateTime?
   firstName         String
   lastName          String
   phone             String?

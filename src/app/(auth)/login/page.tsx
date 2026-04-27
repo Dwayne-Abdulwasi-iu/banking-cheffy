@@ -13,6 +13,7 @@ import { loginSchema, type LoginInput } from "@/lib/validations";
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [showPin, setShowPin] = useState(false);
   const [needs2FA, setNeeds2FA] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -29,6 +30,7 @@ export default function LoginPage() {
         redirect: false,
         email: data.email,
         password: data.password,
+        pin: data.pin,
         totpCode: data.totpCode || "",
       });
 
@@ -113,6 +115,33 @@ export default function LoginPage() {
             </div>
             {errors.password && (
               <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>
+            )}
+          </div>
+
+          {/* PIN */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <ShieldCheck className="inline h-4 w-4 mr-1" />
+              Security PIN
+            </label>
+            <div className="relative">
+              <input
+                {...register("pin")}
+                type={showPin ? "text" : "password"}
+                placeholder="0000"
+                maxLength={4}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black text-sm tracking-widest"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPin(!showPin)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {errors.pin && (
+              <p className="text-red-500 text-xs mt-1">{errors.pin.message}</p>
             )}
           </div>
 

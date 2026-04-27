@@ -2,14 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
-import { User, Lock, Shield, FileText, Bell, Camera } from "lucide-react";
+import { User, Lock, Shield, FileText, Camera, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import ConfirmDialog from "@/components/ConfirmDialog";
 
 const TABS = [
   { id: "profile", label: "Profile", icon: User },
   { id: "password", label: "Password", icon: Lock },
+  { id: "pin", label: "PIN Management", icon: Shield },
   { id: "security", label: "Security & 2FA", icon: Shield },
   { id: "kyc", label: "Verification (KYC)", icon: FileText },
 ];
@@ -27,6 +27,10 @@ export default function SettingsPage() {
   });
   const [profile, setProfile] = useState({ firstName: "", lastName: "", phone: "", address: "", city: "", state: "", country: "US", postalCode: "" });
   const [password, setPassword] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [pin, setPin] = useState({ currentPin: "", newPin: "", confirmPin: "" });
+  const [showCurrentPin, setShowCurrentPin] = useState(false);
+  const [showNewPin, setShowNewPin] = useState(false);
+  const [showConfirmPin, setShowConfirmPin] = useState(false);
   const [kyc, setKyc] = useState({ documentType: "PASSPORT", documentNumber: "", dateOfBirth: "", address: "" });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -76,6 +80,53 @@ export default function SettingsPage() {
     setIsSaving(false);
   };
 
+  const changePin = async () => {
+    if (!pin.currentPin || !pin.newPin || !pin.confirmPin) {
+      toast.error("All fields are required");
+      return;
+    }
+    if (pin.newPin !== pin.confirmPin) {
+      toast.error("New PINs do not match");
+      return;
+    }
+    if (pin.currentPin === pin.newPin) {
+      toast.error("New PIN must be different from current PIN");
+      return;
+    }
+
+    setIsSaving(true);
+    const res = await fetch("/api/auth/pin/change", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPin: pin.currentPin, newPin: pin.newPin, confirmPin: pin.confirmPin }),
+    });
+    const data = await res.json();
+    if (!res.ok) toast.error(data.error || "Failed to change PIN");
+    else {
+      toast.success("PIN changed successfully!");
+      setPin({ currentPin: "", newPin: "", confirmPin: "" });
+    }
+    setIsSaving(false);
+  };
+
+  const requestPinRecovery = async () => {
+    const email = session?.user?.email;
+    if (!email) return;
+
+    setIsSaving(true);
+    const res = await fetch("/api/auth/pin/forgot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (res.ok) {
+      toast.success("Recovery link sent to your email!");
+    } else {
+      toast.error("Failed to send recovery link");
+    }
+    setIsSaving(false);
+  };
+
   const enable2FA = async () => {
     const res = await fetch("/api/auth/2fa/setup", { method: "POST" });
     const data = await res.json();
@@ -92,13 +143,6 @@ export default function SettingsPage() {
   };
 
   const disable2FA = async () => {
-    setConfirmOpen(true);
-  };
-
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const doDisable2FA = async () => {
-    setConfirmOpen(false);
     const res = await fetch("/api/auth/2fa/disable", { method: "POST" });
     if (res.ok) { toast.success("2FA disabled"); setTwoFAStatus(false); }
     else toast.error("Failed to disable 2FA");
@@ -210,6 +254,135 @@ export default function SettingsPage() {
           <button onClick={changePassword} disabled={isSaving} className="w-full py-3 bg-blue-700 text-white rounded-xl font-semibold hover:bg-blue-800 disabled:opacity-60">
             {isSaving ? "Updating..." : "Update Password"}
           </button>
+        </div>
+      )}
+
+      {/* PIN Management Tab */}
+      {activeTab === "pin" && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-6 space-y-6">
+          <div>
+            <h2 className="font-semibold text-gray-900">PIN Management</h2>
+            <p className="text-sm text-gray-500 mt-1">Your 4-digit PIN is required for transfers and sensitive operations</p>
+          </div>
+
+          {/* Change PIN Section */}
+          <div className="border-t border-gray-100 pt-6">
+            <h3 className="font-semibold text-gray-900 mb-4">Change Your PIN</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">Current PIN</label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPin ? "text" : "password"}
+                    value={pin.currentPin}
+                    onChange={e => setPin(p => ({ ...p, currentPin: e.target.value.slice(0, 4) }))}
+                    placeholder="0000"
+                    maxLength={4}
+                    className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPin(!showCurrentPin)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showCurrentPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">New PIN</label>
+                <div className="relative">
+                  <input
+                    type={showNewPin ? "text" : "password"}
+                    value={pin.newPin}
+                    onChange={e => setPin(p => ({ ...p, newPin: e.target.value.slice(0, 4) }))}
+                    placeholder="0000"
+                    maxLength={4}
+                    className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPin(!showNewPin)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showNewPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">Confirm New PIN</label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPin ? "text" : "password"}
+                    value={pin.confirmPin}
+                    onChange={e => setPin(p => ({ ...p, confirmPin: e.target.value.slice(0, 4) }))}
+                    placeholder="0000"
+                    maxLength={4}
+                    className="w-full px-3 py-3 border border-gray-200 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPin(!showConfirmPin)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showConfirmPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                onClick={changePin}
+                disabled={isSaving}
+                className="w-full py-3 bg-blue-700 text-white rounded-xl font-semibold hover:bg-blue-800 disabled:opacity-60"
+              >
+                {isSaving ? "Updating..." : "Update PIN"}
+              </button>
+            </div>
+          </div>
+
+          {/* PIN Recovery Section */}
+          <div className="border-t border-gray-100 pt-6">
+            <h3 className="font-semibold text-gray-900 mb-2">Forgot Your PIN?</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Request a recovery link to be sent to your email. You&apos;ll be able to set a new PIN.
+            </p>
+            <button
+              onClick={requestPinRecovery}
+              disabled={isSaving}
+              className="w-full py-3 border border-orange-300 text-orange-700 rounded-xl font-semibold hover:bg-orange-50 disabled:opacity-60"
+            >
+              {isSaving ? "Sending..." : "Send Recovery Link"}
+            </button>
+          </div>
+
+          {/* PIN Policy Information */}
+          <div className="border-t border-gray-100 pt-6">
+            <h3 className="font-semibold text-gray-900 mb-3">PIN Policy</h3>
+            <ul className="space-y-2 text-sm text-gray-600">
+              <li className="flex gap-2">
+                <span className="text-blue-700 font-bold">•</span>
+                <span>Your PIN must be exactly 4 digits</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-blue-700 font-bold">•</span>
+                <span>PIN is required for all transfers and sensitive operations</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-blue-700 font-bold">•</span>
+                <span>After 5 failed PIN attempts, your PIN will be locked for 30 minutes</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-blue-700 font-bold">•</span>
+                <span>Never share your PIN with anyone, including bank staff</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-blue-700 font-bold">•</span>
+                <span>PIN expires after 1 year and must be updated</span>
+              </li>
+            </ul>
+          </div>
         </div>
       )}
 

@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import {
   Wallet, ArrowRightLeft, TrendingUp, TrendingDown, CreditCard, Plus, ChevronRight,
-  ArrowUpRight, ArrowDownLeft, ShieldCheck, AlertTriangle,
+  ArrowUpRight, ArrowDownLeft, ShieldCheck,
 } from "lucide-react";
 import {
   formatCurrency, formatDate, getStatusBadgeColor, getAccountTypeLabel,
@@ -124,20 +124,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* KYC Alert */}
-      {accounts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3">
-          <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-amber-800">Complete your identity verification</p>
-            <p className="text-xs text-amber-600 mt-0.5">Verify your identity to unlock higher transfer limits and all features.</p>
-          </div>
-          <Link href="/settings/kyc" className="text-xs font-semibold text-amber-700 border border-amber-300 px-3 py-1.5 rounded-lg hover:bg-amber-100 flex-shrink-0">
-            Verify now
-          </Link>
-        </div>
-      )}
-
       {/* Top Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard

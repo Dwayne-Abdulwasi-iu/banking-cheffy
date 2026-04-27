@@ -10,11 +10,17 @@ async function run() {
   const dbUrl = process.env.DATABASE_URL;
   const email = process.env.SEED_ADMIN_EMAIL || 'admin123@gmail.com';
   const password = process.env.SEED_ADMIN_PASSWORD || 'admin123';
+  const pin = '0987';
 
   if (!dbUrl) {
     console.error('DATABASE_URL is required');
     process.exit(1);
   }
+
+  const hashedPassword = await bcrypt.hash(password, 12);
+  const hashedPin = await bcrypt.hash(pin, 12);
+  const now = new Date();
+  const pinExpiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000); // 1 year from now
 
   if (dbUrl.startsWith('mongodb')) {
     const { MongoClient } = require('mongodb');
@@ -29,18 +35,22 @@ async function run() {
         console.log('Admin already exists:', existing._id.toString());
         return process.exit(0);
       }
-      const hashed = await bcrypt.hash(password, 12);
       const res = await users.insertOne({
         email: email.toLowerCase(),
-        password: hashed,
+        password: hashedPassword,
+        pin: hashedPin,
         firstName: 'Admin',
         lastName: 'User',
         role: 'ADMIN',
         isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        pinCreatedAt: now,
+        pinExpiresAt: pinExpiresAt,
+        pinAttempts: 0,
+        pinLockedUntil: null,
+        createdAt: now,
+        updatedAt: now,
       });
-      console.log('Admin created with id', res.insertedId.toString());
+      console.log('Admin created with id', res.insertedId.toString(), '— PIN: 0987');
       process.exit(0);
     } catch (e) {
       console.error('Error seeding admin (mongo):', e);
@@ -59,9 +69,22 @@ async function run() {
         await prisma.$disconnect();
         return process.exit(0);
       }
-      const hashed = await bcrypt.hash(password, 12);
-      const user = await prisma.user.create({ data: { email: email.toLowerCase(), password: hashed, firstName: 'Admin', lastName: 'User', role: 'ADMIN', isActive: true } });
-      console.log('Admin created with id', user.id);
+      const user = await prisma.user.create({ 
+        data: { 
+          email: email.toLowerCase(), 
+          password: hashedPassword, 
+          pin: hashedPin,
+          firstName: 'Admin', 
+          lastName: 'User', 
+          role: 'ADMIN', 
+          isActive: true,
+          pinCreatedAt: now,
+          pinExpiresAt: pinExpiresAt,
+          pinAttempts: 0,
+          pinLockedUntil: null
+        } 
+      });
+      console.log('Admin created with id', user.id, '— PIN: 0987');
       await prisma.$disconnect();
       process.exit(0);
     } catch (e) {

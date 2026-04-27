@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { email, password, firstName, lastName, phone, dateOfBirth } =
+    const { email, password, pin, firstName, lastName, phone, dateOfBirth } =
       validated.data;
 
     // If DATABASE_URL points to MongoDB, use Mongo for registration (avoids Prisma DB connection error)
@@ -39,10 +39,12 @@ export async function POST(req: NextRequest) {
       }
 
       const hashedPassword = await bcrypt.hash(password, 12);
+      const hashedPin = await bcrypt.hash(pin, 12);
 
       const userResult = await users.insertOne({
         email: email.toLowerCase(),
         password: hashedPassword,
+        pin: hashedPin,
         firstName,
         lastName,
         phone,
@@ -97,12 +99,14 @@ export async function POST(req: NextRequest) {
       }
 
       const hashedPassword = await bcrypt.hash(password, 12);
+      const hashedPin = await bcrypt.hash(pin, 12);
 
       user = await prisma.$transaction(async (tx: any) => {
         const newUser = await tx.user.create({
           data: {
             email: email.toLowerCase(),
             password: hashedPassword,
+            pin: hashedPin,
             firstName,
             lastName,
             phone,

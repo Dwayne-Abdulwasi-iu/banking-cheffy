@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get("search");
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
+  const id = searchParams.get("id");
 
   const skip = (page - 1) * limit;
 
@@ -52,6 +53,49 @@ export async function GET(req: NextRequest) {
         accountIds: accountIds,
         accountCount: userAccounts.length,
       });
+
+      // If specific ID is requested, bypass account filtering
+      if (id) {
+        try {
+          const singleTx = await db.collection("transactions").findOne({ 
+            $or: [{ id: id }, { _id: new ObjectId(id) }]
+          });
+          
+          if (!singleTx) {
+            return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+          }
+
+          const accountsMap: Record<string, MongoAccount> = {};
+          const neededAccountIds = [singleTx.fromAccountId, singleTx.toAccountId].filter(Boolean);
+          if (neededAccountIds.length) {
+            const converted = neededAccountIds.map((id) => {
+              try { return new ObjectId(String(id)); } catch { return undefined; }
+            }).filter((v): v is ObjectId => v !== undefined);
+            const accs = converted.length ? await db.collection("accounts").find({ _id: { $in: converted } }).toArray() : [];
+            for (const a of accs) accountsMap[String(a._id)] = { ...a, id: String(a._id) } as MongoAccount;
+          }
+
+          const shaped = {
+            ...singleTx,
+            id: singleTx._id ? String(singleTx._id) : singleTx.id,
+            fromAccountId: singleTx.fromAccountId ? String(singleTx.fromAccountId) : singleTx.fromAccountId,
+            toAccountId: singleTx.toAccountId ? String(singleTx.toAccountId) : singleTx.toAccountId,
+            fromAccount: accountsMap[String(singleTx.fromAccountId)] || null,
+            toAccount: accountsMap[String(singleTx.toAccountId)] || null,
+            amount: Number((singleTx as any).amount) || 0,
+            type: (singleTx as any).type,
+            status: (singleTx as any).status,
+            description: (singleTx as any).description,
+            reference: (singleTx as any).reference,
+            createdAt: (singleTx as any).createdAt,
+          };
+
+          return NextResponse.json({ transactions: [shaped], accountIds });
+        } catch (err) {
+          console.error("Error fetching single transaction:", err);
+          return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+        }
+      }
 
       const filter: Record<string, unknown> = { $or: [ { fromAccountId: { $in: accountIds } }, { toAccountId: { $in: accountIds } } ] };
       if (accountId && accountIds.includes(accountId)) {
@@ -141,14 +185,38 @@ export async function GET(req: NextRequest) {
         toAccountId: t.toAccountId ? String(t.toAccountId) : t.toAccountId,
         fromAccount: accountsMap[String(t.fromAccountId)] || null,
         toAccount: accountsMap[String(t.toAccountId)] || null,
+        amount: Number((t as any).amount) || 0,
+        type: (t as any).type,
+        status: (t as any).status,
+        description: (t as any).description,
+        reference: (t as any).reference,
+        createdAt: (t as any).createdAt,
       }));
 
-      return NextResponse.json({ transactions: shaped, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }, accountIds });
+      return NextResponse.json({ transactions: shaped, total, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }, accountIds });
     }
 
     // Prisma fallback
     const userAccounts = await prisma.account.findMany({ where: { userId: session.user.id }, select: { id: true } });
     const accountIds = userAccounts.map((a: any) => a.id);
+
+    // If specific ID is requested, bypass account filtering
+    if (id) {
+      const transaction = await prisma.transaction.findUnique({
+        where: { id },
+        include: {
+          fromAccount: { select: { accountName: true, accountNumber: true, accountType: true } },
+          toAccount: { select: { accountName: true, accountNumber: true, accountType: true } },
+          billPayment: true,
+        },
+      });
+
+      if (!transaction) {
+        return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+      }
+
+      return NextResponse.json({ transactions: [transaction], accountIds });
+    }
 
     const whereBase: TransactionWhereInputLocal = {
       OR: [
@@ -200,6 +268,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       transactions,
+      total,
       pagination: {
         page,
         limit,

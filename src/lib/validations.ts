@@ -14,16 +14,29 @@ export const registerSchema = z
       .regex(/[0-9]/, "Password must contain at least one number")
       .regex(/[^A-Za-z0-9]/, "Password must contain at least one special character"),
     confirmPassword: z.string(),
+    pin: z
+      .string()
+      .length(4, "PIN must be exactly 4 digits")
+      .regex(/^\d+$/, "PIN must contain only numbers"),
+    confirmPin: z.string(),
     dateOfBirth: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
     path: ["confirmPassword"],
+  })
+  .refine((data) => data.pin === data.confirmPin, {
+    message: "PINs do not match",
+    path: ["confirmPin"],
   });
 
 export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(1, "Password is required"),
+  pin: z
+    .string()
+    .length(4, "PIN must be exactly 4 digits")
+    .regex(/^\d+$/, "PIN must contain only numbers"),
   totpCode: z.string().optional(),
 });
 
@@ -58,6 +71,20 @@ export const transferSchema = z.object({
     .refine((v) => parseFloat(v) > 0, "Amount must be greater than 0"),
   description: z.string().max(255).optional(),
   scheduledDate: z.string().optional(),
+});
+
+export const transferConfirmationSchema = z.object({
+  fromAccountId: z.string().min(1, "Select a source account"),
+  toAccountId: z.string().optional(),
+  externalAccountNumber: z.string().optional(),
+  externalBankName: z.string().optional(),
+  beneficiaryId: z.string().optional(),
+  amount: z.number().positive("Must be positive").max(10000, "Max $10,000 per transfer"),
+  description: z.string().min(1, "Add a description"),
+  pin: z
+    .string()
+    .length(4, "PIN must be exactly 4 digits")
+    .regex(/^\d+$/, "PIN must contain only numbers"),
 });
 
 export const billPaymentSchema = z.object({
@@ -153,11 +180,54 @@ export const cardLimitSchema = z.object({
   monthlyLimit: z.string().refine((v) => parseFloat(v) >= 0, "Must be a positive number"),
 });
 
+export const changePinSchema = z
+  .object({
+    currentPin: z
+      .string()
+      .length(4, "PIN must be exactly 4 digits")
+      .regex(/^\d+$/, "PIN must contain only numbers"),
+    newPin: z
+      .string()
+      .length(4, "PIN must be exactly 4 digits")
+      .regex(/^\d+$/, "PIN must contain only numbers"),
+    confirmPin: z.string(),
+  })
+  .refine((data) => data.newPin === data.confirmPin, {
+    message: "PINs do not match",
+    path: ["confirmPin"],
+  })
+  .refine((data) => data.currentPin !== data.newPin, {
+    message: "New PIN must be different from current PIN",
+    path: ["newPin"],
+  });
+
+export const forgotPinSchema = z.object({
+  email: z.string().email("Invalid email address"),
+});
+
+export const resetPinSchema = z
+  .object({
+    token: z.string().min(1, "Recovery token is required"),
+    newPin: z
+      .string()
+      .length(4, "PIN must be exactly 4 digits")
+      .regex(/^\d+$/, "PIN must contain only numbers"),
+    confirmPin: z.string(),
+  })
+  .refine((data) => data.newPin === data.confirmPin, {
+    message: "PINs do not match",
+    path: ["confirmPin"],
+  });
+
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type ChangePinInput = z.infer<typeof changePinSchema>;
+export type ForgotPinInput = z.infer<typeof forgotPinSchema>;
+export type ResetPinInput = z.infer<typeof resetPinSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type TransferInput = z.infer<typeof transferSchema>;
+export type TransferConfirmationInput = z.infer<typeof transferConfirmationSchema>;
 export type BillPaymentInput = z.infer<typeof billPaymentSchema>;
 export type BeneficiaryInput = z.infer<typeof beneficiarySchema>;
 export type LoanApplicationInput = z.infer<typeof loanApplicationSchema>;

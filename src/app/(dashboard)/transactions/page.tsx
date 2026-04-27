@@ -43,7 +43,7 @@ function TransactionsContent() {
     const res = await fetch(`/api/transactions?${params}`);
     const data = await res.json();
     setTransactions(data.transactions || []);
-    setTotal(data.total || 0);
+    setTotal(data.pagination?.total || data.total || 0);
     setIsLoading(false);
   }, [filters, page, pageSize]);
 
@@ -213,7 +213,7 @@ function TransactionsContent() {
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <p className="font-medium text-gray-900 text-xs sm:text-sm truncate">{tx.description}</p>
                         <p className={cn("font-semibold text-xs whitespace-nowrap flex-shrink-0", isCredit ? "text-green-600" : "text-red-600")}>
-                          {isCredit ? "+" : "-"}{formatCurrency(tx.amount)}
+                          {tx.amount ? `${isCredit ? "+" : "-"}${formatCurrency(tx.amount)}` : "N/A"}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -252,9 +252,9 @@ function TransactionsContent() {
                       {tx.status}
                     </span>
                   </div>
-                  <div className="hidden sm:col-span-2 sm:text-right">
+                  <div className="hidden sm:col-span-2 sm:block sm:text-right">
                     <p className={cn("font-semibold text-sm", isCredit ? "text-green-600" : "text-red-600")}>
-                      {isCredit ? "+" : "-"}{formatCurrency(tx.amount)}
+                      {tx.amount ? `${isCredit ? "+" : "-"}${formatCurrency(tx.amount)}` : "—"}
                     </p>
                   </div>
                 </Link>

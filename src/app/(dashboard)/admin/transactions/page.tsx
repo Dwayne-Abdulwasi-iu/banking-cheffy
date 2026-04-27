@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ArrowDownLeft } from "lucide-react";
-import { formatCurrency, formatDateTime, getStatusBadgeColor } from "@/lib/utils";
+import { formatCurrency, formatDateTime, getStatusBadgeColor, getTransactionSign } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 export default function AdminTransactionsPage() {
@@ -34,6 +34,7 @@ export default function AdminTransactionsPage() {
       </div>
 
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+
         {/* Desktop Header */}
         <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
           <div className="col-span-1" />
@@ -53,11 +54,19 @@ export default function AdminTransactionsPage() {
             {/* Desktop View */}
             <div className="hidden md:block">
               {transactions.map((tx: any) => {
-                const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
+                let sign = getTransactionSign(tx.type, tx.fromAccountId, []);
+                if (tx.type === "TRANSFER" && tx.status === "COMPLETED") {
+                  sign = "-";
+                }
+                const isCredit = sign === "+";
                 return (
-                  <div key={tx.id} className="grid grid-cols-12 gap-4 px-6 py-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50">
+                  <Link
+                    key={tx.id}
+                    href={`/transactions/${tx.id}`}
+                    className="grid grid-cols-12 gap-4 px-6 py-4 items-center border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
                     <div className="col-span-1">
-                      <div className={cn("w-9 h-9 rounded-full flex items-center justify-center", isCredit ? "bg-green-100" : "bg-red-100")}>
+                      <div className={cn("w-9 h-9 rounded-full flex items-center justify-center", isCredit ? "bg-green-100" : "bg-red-100")}> 
                         {isCredit ? <ArrowDownLeft className="h-4 w-4 text-green-600" /> : <ArrowUpRight className="h-4 w-4 text-red-600" />}
                       </div>
                     </div>
@@ -72,10 +81,10 @@ export default function AdminTransactionsPage() {
                     <div className="col-span-2">
                       <span className={cn("text-xs px-2 py-0.5 rounded font-medium", getStatusBadgeColor(tx.status))}>{tx.status}</span>
                     </div>
-                    <div className={cn("col-span-2 text-right font-semibold text-sm", isCredit ? "text-green-600" : "text-red-600")}>
+                    <div className={cn("col-span-2 text-right font-semibold text-sm", isCredit ? "text-green-600" : "text-red-600")}> 
                       {isCredit ? "+" : "-"}{formatCurrency(tx.amount)}
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -83,7 +92,11 @@ export default function AdminTransactionsPage() {
             {/* Mobile View */}
             <div className="md:hidden space-y-3 p-4">
               {transactions.map((tx: any) => {
-                const isCredit = ["DEPOSIT", "INTEREST", "REFUND"].includes(tx.type);
+                let sign = getTransactionSign(tx.type, tx.fromAccountId, []);
+                if (tx.type === "TRANSFER" && tx.status === "COMPLETED") {
+                  sign = "-";
+                }
+                const isCredit = sign === "+";
                 return (
                   <div key={tx.id} className="bg-gray-50 rounded-lg p-4 border border-gray-100">
                     <div className="flex items-start gap-3 mb-3">
@@ -110,7 +123,7 @@ export default function AdminTransactionsPage() {
                       </div>
                       <div className="flex justify-between pt-2 border-t border-gray-200">
                         <span className="text-gray-500">Amount:</span>
-                        <span className={cn("font-semibold", isCredit ? "text-green-600" : "text-red-600")}>
+                        <span className={cn("font-semibold", isCredit ? "text-green-600" : "text-red-600")}> 
                           {isCredit ? "+" : "-"}{formatCurrency(tx.amount)}
                         </span>
                       </div>

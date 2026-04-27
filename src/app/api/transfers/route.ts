@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import type { PrismaClientType } from '@/lib/prisma-local';
+import bcrypt from "bcryptjs";
 import { generateReference, formatCurrency } from "@/lib/utils";
 import { sendTransactionEmail } from "@/lib/email";
 import { getDb } from "@/lib/mongo";
@@ -13,7 +14,83 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { fromAccountId, toAccountId, beneficiaryId, amount, description } = body;
+  const { fromAccountId, toAccountId, beneficiaryId, amount, description, pin } = body;
+
+  // Validate PIN
+  if (!pin) {
+    return NextResponse.json({ error: "PIN is required for transfers" }, { status: 400 });
+  }
+
+  // Verify PIN from database
+  try {
+    const db = await getDb();
+    const users = db.collection("users");
+    const user = await users.findOne({ _id: new ObjectId(session.user.id) });
+
+    if (!user || !user.pin) {
+      return NextResponse.json({ error: "User or PIN not found" }, { status: 400 });
+    }
+
+    // Check if PIN is locked
+    if (user.pinLockedUntil && new Date(user.pinLockedUntil) > new Date()) {
+      const minutesLeft = Math.ceil(
+        (new Date(user.pinLockedUntil).getTime() - Date.now()) / 60000
+      );
+      return NextResponse.json(
+        {
+          error: `PIN locked due to too many failed attempts. Try again in ${minutesLeft} minute(s).`,
+        },
+        { status: 403 }
+      );
+    }
+
+    // Check if PIN is expired
+    if (user.pinExpiresAt && new Date(user.pinExpiresAt) < new Date()) {
+      return NextResponse.json(
+        { error: "Your PIN has expired. Please reset it from Settings." },
+        { status: 403 }
+      );
+    }
+
+    const isPinValid = await bcrypt.compare(pin, user.pin);
+    if (!isPinValid) {
+      // Track failed PIN attempts
+      const newPinAttempts = (user.pinAttempts || 0) + 1;
+      const pinLockedUntil =
+        newPinAttempts >= 5 ? new Date(Date.now() + 30 * 60 * 1000) : null; // Lock for 30 min
+
+      await users.updateOne(
+        { _id: new ObjectId(session.user.id) },
+        {
+          $set: {
+            pinAttempts: newPinAttempts,
+            ...(pinLockedUntil && { pinLockedUntil }),
+          },
+        }
+      );
+
+      if (newPinAttempts >= 5) {
+        return NextResponse.json(
+          { error: "Too many failed PIN attempts. PIN locked for 30 minutes." },
+          { status: 403 }
+        );
+      }
+
+      return NextResponse.json(
+        { error: `Invalid PIN. ${5 - newPinAttempts} attempts remaining.` },
+        { status: 403 }
+      );
+    }
+
+    // Reset PIN attempts on successful transfer
+    await users.updateOne(
+      { _id: new ObjectId(session.user.id) },
+      { $set: { pinAttempts: 0, pinLockedUntil: null } }
+    );
+  } catch (error) {
+    console.error("PIN validation error:", error);
+    return NextResponse.json({ error: "PIN validation failed" }, { status: 500 });
+  }
 
   // Provide clearer validation errors for debugging
   const missing: string[] = [];

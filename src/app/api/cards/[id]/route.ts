@@ -37,7 +37,7 @@ export async function PATCH(
 
       if (!card) return NextResponse.json({ error: "Card not found" }, { status: 404 });
 
-      let updateData: Record<string, any> = { updatedAt: new Date() };
+      const updateData: Record<string, any> = { updatedAt: new Date() };
 
       if (action === "freeze") {
         if (card.status === "BLOCKED") {

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
-import { ArrowRightLeft, Info, CheckCircle, Users } from "lucide-react";
+import { ArrowRightLeft, Info, CheckCircle, Users, Eye, EyeOff } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import type { Transaction as PrismaTransaction } from '@prisma/client';
 import { cn } from "@/lib/utils";
@@ -31,6 +31,7 @@ function TransferContent() {
   const [step, setStep] = useState<"form" | "confirm" | "success">("form");
   const [successTx, setSuccessTx] = useState<PrismaTransaction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPin, setShowPin] = useState(false);
 
   const defaultFrom = (typeof window !== "undefined") ? (new URLSearchParams(window.location.search).get("from") ?? "") : "";
 
@@ -69,8 +70,14 @@ function TransferContent() {
       return;
     }
 
+    // Validate PIN in confirm step
+    if (!data.pin || data.pin.length !== 4) {
+      toast.error("Please enter your 4-digit PIN");
+      return;
+    }
+
     setIsSubmitting(true);
-    const payload: Record<string, unknown> = { fromAccountId: data.fromAccountId, amount: data.amount, description: data.description };
+    const payload: Record<string, unknown> = { fromAccountId: data.fromAccountId, amount: data.amount, description: data.description, pin: data.pin };
 
     if (transferType === "internal") payload.toAccountId = data.toAccountId;
     else if (transferType === "beneficiary") payload.beneficiaryId = data.beneficiaryId;
@@ -230,7 +237,7 @@ function TransferContent() {
 
         {/* Confirm Step */}
         {step === "confirm" && (
-          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5">
+          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 space-y-4">
             <h3 className="font-semibold text-blue-900 mb-3">Confirm Transfer</h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-black">From</span><span className="font-medium text-black">{fromAccount?.accountName}</span></div>
@@ -238,6 +245,28 @@ function TransferContent() {
               <div className="flex justify-between"><span className="text-black">Amount</span><span className="font-bold text-lg text-black">{formatCurrency(watched.amount || 0)}</span></div>
               {fee > 0 && <div className="flex justify-between"><span className="text-black">Fee</span><span className="text-black">{formatCurrency(fee)}</span></div>}
               {fee > 0 && <div className="flex justify-between border-t border-blue-200 pt-2"><span className="text-black font-semibold">Total</span><span className="font-bold text-black">{formatCurrency((watched.amount || 0) + fee)}</span></div>}
+            </div>
+            
+            {/* PIN Confirmation */}
+            <div className="border-t border-blue-200 pt-4 mt-4">
+              <label className="block text-xs font-medium text-blue-900 mb-2">Enter PIN to confirm</label>
+              <div className="relative">
+                <input
+                  {...register("pin")}
+                  type={showPin ? "text" : "password"}
+                  placeholder="0000"
+                  maxLength={4}
+                  className="w-full px-3 py-3 border border-gray-300 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin(!showPin)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {errors.pin && <p className="text-red-500 text-xs mt-1">{errors.pin.message}</p>}
             </div>
           </div>
         )}

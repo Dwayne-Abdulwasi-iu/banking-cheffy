@@ -1,3 +1,5 @@
+// MongoDB client - ENABLED for banking_free instance
+
 import { MongoClient, MongoNetworkError } from "mongodb";
 
 const uri = process.env.DATABASE_URL || "";

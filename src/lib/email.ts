@@ -249,3 +249,30 @@ export async function sendPasswordResetOTP(
     throw error;
   }
 }
+
+export async function sendPinRecoveryEmail(
+  email: string,
+  name: string,
+  token: string
+) {
+  const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-pin?token=${token}`;
+  const html = wrapEmail(
+    "PIN Recovery",
+    `<p style="color:#374151">Hello <strong>${name}</strong>,</p>
+    <p style="color:#374151">We received a request to reset your 4-digit PIN. Click the button below to set a new PIN.</p>
+    <div style="text-align:center;margin:30px 0">
+      <a href="${resetUrl}" style="background:#f59e0b;color:white;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">Reset PIN</a>
+    </div>
+    <p style="color:#6b7280;font-size:14px">This link expires in 24 hours. If you didn't request a PIN reset, you can safely ignore this email.</p>
+    <div style="background:#fef3c7;border-left:4px solid #f59e0b;padding:12px;margin:20px 0;border-radius:4px">
+      <p style="color:#92400e;margin:0;font-size:14px"><strong>Security Reminder:</strong> Never share your PIN with anyone, including bank staff.</p>
+    </div>`
+  );
+
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: "Reset your CHAFFEY BANK PIN",
+    html,
+  });
+}
